@@ -1,14 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models/transaction_record.dart';
 import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
 import '../utils/categories.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
 
+/// Returned via Navigator.pop when [AddTransactionPage] is used in edit mode,
+/// so the caller (e.g. TransactionsListScreen) can update its own local list
+/// without re-fetching from the provider.
+class TransactionEditResult {
+  final String transactionId;
+  /// Null means the transaction was deleted.
+  final TransactionRecord? updated;
+  TransactionEditResult({required this.transactionId, this.updated});
+}
+
 class AddTransactionPage extends StatefulWidget {
-  const AddTransactionPage({super.key});
+  /// When non-null, the page edits this transaction instead of adding a new
+  /// one - it's pushed as its own route (with an AppBar/back button/delete
+  /// action) and pops with a [TransactionEditResult] on save or delete.
+  final TransactionRecord? existingTransaction;
+
+  const AddTransactionPage({super.key, this.existingTransaction});
 
   @override
   State<AddTransactionPage> createState() => _AddTransactionPageState();
@@ -19,9 +35,11 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
   final _descriptionController = TextEditingController();
   final _amountController = TextEditingController();
 
-  TransactionType _selectedType = TransactionType.expense;
-  String _selectedCategory = Categories.expense.first;
-  DateTime _selectedDate = DateTime.now();
+  late TransactionType _selectedType;
+  late String _selectedCategory;
+  late DateTime _selectedDate;
+
+  bool get _isEditing => widget.existingTransaction != null;
 
   List<String> _expenseCategories = List.of(Categories.expense);
   List<String> _incomeCategories = List.of(Categories.income);
@@ -36,6 +54,14 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
   @override
   void initState() {
     super.initState();
+    final existing = widget.existingTransaction;
+    _selectedType = existing?.type ?? TransactionType.expense;
+    _selectedCategory = existing?.category ?? Categories.expense.first;
+    _selectedDate = existing?.date ?? DateTime.now();
+    if (existing != null) {
+      _amountController.text = existing.amount.toString();
+      _descriptionController.text = existing.description;
+    }
     _loadCustomCategories();
   }
 
@@ -46,6 +72,17 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     setState(() {
       _expenseCategories = [...Categories.expense, ...customExpense];
       _incomeCategories = [...Categories.income, ...customIncome];
+      // If we're editing a transaction whose category isn't in the known
+      // lists (e.g. it was a custom one saved under a different key), keep
+      // it selectable rather than silently falling back to the first item.
+      final existingCategory = widget.existingTransaction?.category;
+      if (existingCategory != null && !_categories.contains(existingCategory)) {
+        if (_selectedType == TransactionType.expense) {
+          _expenseCategories = [..._expenseCategories, existingCategory];
+        } else {
+          _incomeCategories = [..._incomeCategories, existingCategory];
+        }
+      }
     });
   }
 
@@ -134,42 +171,88 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     }
   }
 
-  void _submitForm() {
-    if (_formKey.currentState!.validate()) {
-      final provider = Provider.of<FinanceProvider>(context, listen: false);
-      provider.addTransaction(
+  Future<void> _submitForm() async {
+    if (!_formKey.currentState!.validate()) return;
+    final provider = Provider.of<FinanceProvider>(context, listen: false);
+    final amount = double.parse(_amountController.text);
+    final description = _descriptionController.text;
+
+    if (_isEditing) {
+      final updated = widget.existingTransaction!.copyWith(
         type: _selectedType,
         category: _selectedCategory,
-        amount: double.parse(_amountController.text),
+        amount: amount,
         date: _selectedDate,
-        description: _descriptionController.text,
+        description: description,
       );
-
-      FocusScope.of(context).unfocus();
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${_selectedType.label} added successfully'),
-          backgroundColor: AppTheme.accentColor,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-        ),
+      await provider.updateTransaction(updated);
+      if (!mounted) return;
+      Navigator.of(context).pop(
+        TransactionEditResult(transactionId: updated.id, updated: updated),
       );
-
-      _descriptionController.clear();
-      _amountController.clear();
-      setState(() {
-        _selectedDate = DateTime.now();
-        _selectedCategory = _categories[0];
-      });
+      return;
     }
+
+    provider.addTransaction(
+      type: _selectedType,
+      category: _selectedCategory,
+      amount: amount,
+      date: _selectedDate,
+      description: description,
+    );
+
+    FocusScope.of(context).unfocus();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${_selectedType.label} added successfully'),
+        backgroundColor: AppTheme.accentColor,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+      ),
+    );
+
+    _descriptionController.clear();
+    _amountController.clear();
+    setState(() {
+      _selectedDate = DateTime.now();
+      _selectedCategory = _categories[0];
+    });
+  }
+
+  Future<void> _confirmDelete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Transaction'),
+        content: const Text('Are you sure you want to delete this transaction? This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: AppTheme.errorColor),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final provider = Provider.of<FinanceProvider>(context, listen: false);
+    final id = widget.existingTransaction!.id;
+    await provider.deleteTransaction(id);
+    if (!mounted) return;
+    Navigator.of(context).pop(TransactionEditResult(transactionId: id, updated: null));
   }
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
+    final form = SingleChildScrollView(
       padding: EdgeInsets.all(Responsive.padding(context)),
       child: Form(
         key: _formKey,
@@ -183,7 +266,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Add Transaction',
+                      _isEditing ? 'Edit Transaction' : 'Add Transaction',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     SizedBox(height: Responsive.spacing(context)),
@@ -351,7 +434,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                           ),
                         ),
                         child: Text(
-                          'Add ${_selectedType.label}',
+                          _isEditing ? 'Save Changes' : 'Add ${_selectedType.label}',
                           style: TextStyle(
                             fontSize: Responsive.body(context),
                             fontWeight: FontWeight.bold,
@@ -366,6 +449,22 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
           ],
         ),
       ),
+    );
+
+    if (!_isEditing) return form;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Edit Transaction'),
+        actions: [
+          IconButton(
+            onPressed: _confirmDelete,
+            icon: const Icon(Icons.delete_outline),
+            tooltip: 'Delete',
+          ),
+        ],
+      ),
+      body: form,
     );
   }
 }

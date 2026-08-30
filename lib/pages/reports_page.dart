@@ -5,10 +5,9 @@ import 'package:provider/provider.dart';
 import '../models/period_summary.dart';
 import '../providers/finance_provider.dart';
 import '../utils/responsive.dart';
+import 'widgets/category_breakdown_card.dart';
 import 'widgets/comparison_card.dart';
-import 'widgets/empty_state_card.dart';
 import 'widgets/period_summary_card.dart';
-import 'widgets/pie_chart_card.dart';
 import 'widgets/trend_chart_card.dart';
 
 enum ReportPeriod { monthly, quarterly, yearly, allTime, custom }
@@ -217,9 +216,9 @@ class _ReportsPageState extends State<ReportsPage> {
                 ComparisonCard(comparison: comparison),
                 SizedBox(height: Responsive.spacing(context)),
               ],
-              PieChartCard(
-                categoryTotals: summary.expenseCategoryTotals,
-                emptyState: const EmptyStateCard(message: 'No expenses in this period'),
+              CategoryBreakdownCard(
+                expenseCategoryTotals: summary.expenseCategoryTotals,
+                incomeCategoryTotals: summary.incomeCategoryTotals,
               ),
               SizedBox(height: Responsive.spacing(context)),
               TrendChartCard(trend: trend),

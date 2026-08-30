@@ -133,12 +133,14 @@ class _SettingsPageState extends State<SettingsPage> {
       final newIncomeCats = <String>{};
 
       // Case-insensitive lookup so e.g. "food" in the source data resolves to
-      // the canonical "Food" rather than becoming a separate category.
+      // the canonical "Food" rather than becoming a separate category. Built-in
+      // categories are spread LAST so they always win the casing even if an
+      // earlier (pre-fix) import already saved a wrongly-cased custom entry.
       final expenseCanonical = <String, String>{
-        for (final c in [...Categories.expense, ...existingCustomExpense]) c.toLowerCase(): c,
+        for (final c in [...existingCustomExpense, ...Categories.expense]) c.toLowerCase(): c,
       };
       final incomeCanonical = <String, String>{
-        for (final c in [...Categories.income, ...existingCustomIncome]) c.toLowerCase(): c,
+        for (final c in [...existingCustomIncome, ...Categories.income]) c.toLowerCase(): c,
       };
 
       const uuid = Uuid();
