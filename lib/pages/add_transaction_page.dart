@@ -1,39 +1,37 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../providers/expense_provider.dart';
+import '../models/transaction_type.dart';
+import '../providers/finance_provider.dart';
+import '../utils/categories.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
 
-class AddExpensePage extends StatefulWidget {
-  const AddExpensePage({super.key});
+class AddTransactionPage extends StatefulWidget {
+  const AddTransactionPage({super.key});
 
   @override
-  State<AddExpensePage> createState() => _AddExpensePageState();
+  State<AddTransactionPage> createState() => _AddTransactionPageState();
 }
 
-class _AddExpensePageState extends State<AddExpensePage> {
+class _AddTransactionPageState extends State<AddTransactionPage> {
   final _formKey = GlobalKey<FormState>();
   final _descriptionController = TextEditingController();
   final _amountController = TextEditingController();
-  String _selectedCategory = 'Food';
+
+  TransactionType _selectedType = TransactionType.expense;
+  String _selectedCategory = Categories.expense.first;
   DateTime _selectedDate = DateTime.now();
-  List<String> _categories = [
-    'Food',
-    'Transport',
-    'Home',
-    'Grocery',
-    'Entertainment',
-    'Shopping',
-    'Health',
-    'Bills',
-    'Savings Return',
-    'Installments',
-    'Family Support',
-    'Personal Grooming',
-    'Donation',
-    'Others',
-  ];
+
+  List<String> _expenseCategories = List.of(Categories.expense);
+  List<String> _incomeCategories = List.of(Categories.income);
+
+  List<String> get _categories =>
+      _selectedType == TransactionType.expense ? _expenseCategories : _incomeCategories;
+
+  String get _customCategoriesKey => _selectedType == TransactionType.expense
+      ? Categories.customExpenseCategoriesKey
+      : Categories.customIncomeCategoriesKey;
 
   @override
   void initState() {
@@ -43,22 +41,31 @@ class _AddExpensePageState extends State<AddExpensePage> {
 
   Future<void> _loadCustomCategories() async {
     final prefs = await SharedPreferences.getInstance();
-    final customCategories = prefs.getStringList('custom_categories') ?? [];
+    final customExpense = prefs.getStringList(Categories.customExpenseCategoriesKey) ?? [];
+    final customIncome = prefs.getStringList(Categories.customIncomeCategoriesKey) ?? [];
     setState(() {
-      _categories = [..._categories, ...customCategories];
+      _expenseCategories = [...Categories.expense, ...customExpense];
+      _incomeCategories = [...Categories.income, ...customIncome];
     });
   }
 
   Future<void> _saveCustomCategory(String category) async {
     final prefs = await SharedPreferences.getInstance();
-    final customCategories = prefs.getStringList('custom_categories') ?? [];
-    if (!customCategories.contains(category)) {
+    final key = _customCategoriesKey;
+    final customCategories = prefs.getStringList(key) ?? [];
+    if (!customCategories.contains(category) && !_categories.contains(category)) {
       customCategories.add(category);
-      await prefs.setStringList('custom_categories', customCategories);
+      await prefs.setStringList(key, customCategories);
       setState(() {
-        _categories.add(category);
+        if (_selectedType == TransactionType.expense) {
+          _expenseCategories.add(category);
+        } else {
+          _incomeCategories.add(category);
+        }
         _selectedCategory = category;
       });
+    } else {
+      setState(() => _selectedCategory = category);
     }
   }
 
@@ -129,8 +136,9 @@ class _AddExpensePageState extends State<AddExpensePage> {
 
   void _submitForm() {
     if (_formKey.currentState!.validate()) {
-      final provider = Provider.of<ExpenseProvider>(context, listen: false);
-      provider.addExpense(
+      final provider = Provider.of<FinanceProvider>(context, listen: false);
+      provider.addTransaction(
+        type: _selectedType,
         category: _selectedCategory,
         amount: double.parse(_amountController.text),
         date: _selectedDate,
@@ -141,7 +149,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Expense added successfully'),
+          content: Text('${_selectedType.label} added successfully'),
           backgroundColor: AppTheme.accentColor,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
@@ -175,8 +183,30 @@ class _AddExpensePageState extends State<AddExpensePage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Add New Expense',
+                      'Add Transaction',
                       style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    SizedBox(height: Responsive.spacing(context)),
+                    SegmentedButton<TransactionType>(
+                      segments: const [
+                        ButtonSegment(
+                          value: TransactionType.expense,
+                          label: Text('Expense'),
+                          icon: Icon(Icons.arrow_upward),
+                        ),
+                        ButtonSegment(
+                          value: TransactionType.income,
+                          label: Text('Income'),
+                          icon: Icon(Icons.arrow_downward),
+                        ),
+                      ],
+                      selected: {_selectedType},
+                      onSelectionChanged: (selection) {
+                        setState(() {
+                          _selectedType = selection.first;
+                          _selectedCategory = _categories.first;
+                        });
+                      },
                     ),
                     SizedBox(height: Responsive.spacing(context)),
                     Row(
@@ -321,7 +351,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
                           ),
                         ),
                         child: Text(
-                          'Add Expense',
+                          'Add ${_selectedType.label}',
                           style: TextStyle(
                             fontSize: Responsive.body(context),
                             fontWeight: FontWeight.bold,

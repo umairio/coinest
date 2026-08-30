@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
-import '../../models/expense.dart';
+import '../../models/transaction_record.dart';
 import '../../utils/responsive.dart';
 import '../../utils/theme.dart';
 
-/// Displays the recent expenses list or an empty state if none.
-class RecentExpensesList extends StatelessWidget {
-  final List<Expense> expenses;
+/// Displays a list of recent transactions (income and expense) or an empty
+/// state if none.
+class RecentTransactionsList extends StatelessWidget {
+  final List<TransactionRecord> transactions;
   final Widget emptyState;
-  const RecentExpensesList(
-      {super.key, required this.expenses, required this.emptyState});
+  const RecentTransactionsList(
+      {super.key, required this.transactions, required this.emptyState});
 
   @override
   Widget build(BuildContext context) {
-    if (expenses.isEmpty) {
+    if (transactions.isEmpty) {
       return emptyState;
     }
     return Card(
@@ -22,21 +23,22 @@ class RecentExpensesList extends StatelessWidget {
           Padding(
             padding: EdgeInsets.all(Responsive.padding(context)),
             child: Text(
-              'Recent Expenses',
+              'Recent Transactions',
               style: Theme.of(context).textTheme.titleLarge,
             ),
           ),
           ListView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            itemCount: expenses.length,
+            itemCount: transactions.length,
             itemBuilder: (context, index) {
-              final expense = expenses[index];
+              final transaction = transactions[index];
+              final color = transaction.isIncome ? AppTheme.accentColor : AppTheme.errorColor;
               return ListTile(
                 leading: CircleAvatar(
-                  backgroundColor: AppTheme.accentColor,
+                  backgroundColor: color,
                   child: Text(
-                    expense.category[0],
+                    transaction.category[0],
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: Responsive.body(context),
@@ -44,17 +46,17 @@ class RecentExpensesList extends StatelessWidget {
                   ),
                 ),
                 title: Text(
-                  expense.description,
+                  transaction.description,
                   style: Theme.of(context).textTheme.bodyLarge,
                 ),
                 subtitle: Text(
-                  expense.formattedDate,
+                  transaction.formattedDate,
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 trailing: Text(
-                  expense.formattedAmount,
+                  transaction.signedFormattedAmount,
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: AppTheme.accentColor,
+                        color: color,
                         fontWeight: FontWeight.bold,
                       ),
                 ),

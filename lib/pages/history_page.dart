@@ -2,100 +2,141 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
-import '../providers/expense_provider.dart';
+import '../models/period_summary.dart';
+import '../models/transaction_type.dart';
+import '../providers/finance_provider.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
-import 'monthly_expenses_screen.dart';
+import 'transactions_list_screen.dart';
 
-class HistoryPage extends StatelessWidget {
+class HistoryPage extends StatefulWidget {
   const HistoryPage({super.key});
 
   @override
+  State<HistoryPage> createState() => _HistoryPageState();
+}
+
+class _HistoryPageState extends State<HistoryPage> {
+  /// null = show both income and expense.
+  TransactionType? _filter;
+
+  @override
   Widget build(BuildContext context) {
-    return Consumer<ExpenseProvider>(
+    return Consumer<FinanceProvider>(
       builder: (context, provider, child) {
-        final monthlyData = provider.getMonthlyHistory();
+        final monthlyHistory = provider.getMonthlyHistory();
 
-        if (monthlyData.isEmpty) {
-          return _buildEmptyState(context);
-        }
-
-        return ListView.builder(
-          padding: EdgeInsets.all(Responsive.padding(context)),
-          itemCount: monthlyData.length,
-          itemBuilder: (context, index) {
-            final data = monthlyData[index];
-            final monthYear = DateFormat('MMMM yyyy').format(data.date);
-            final monthExpenses = provider.getExpensesForMonth(data.date);
-
-            return Card(
-              margin: EdgeInsets.only(bottom: Responsive.spacing(context)),
-              child: ExpansionTile(
-                title: Text(
-                  monthYear,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                children: [
-                  Padding(
-                    padding: EdgeInsets.all(Responsive.padding(context)),
-                    child: Column(
-                      children: [
-                        _buildSummaryRow(
-                          context,
-                          'Monthly Income',
-                          data.income,
-                          isIncome: true,
-                        ),
-                        _buildSummaryRow(
-                          context,
-                          'Total Expenses',
-                          data.expenses,
-                          isExpense: true,
-                        ),
-                        const Divider(color: AppTheme.accentColor),
-                        _buildSummaryRow(
-                          context,
-                          'Remaining Budget',
-                          data.remaining,
-                          isRemaining: true,
-                        ),
-                        SizedBox(height: Responsive.spacing(context)),
-                        _buildCategoryBreakdown(context, data.categoryTotals),
-                        SizedBox(height: Responsive.spacing(context)),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton.icon(
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => MonthlyExpensesScreen(
-                                    monthYear: monthYear,
-                                    expenses: monthExpenses,
-                                  ),
-                                ),
-                              );
-                            },
-                            icon: const Icon(Icons.list_alt),
-                            label: const Text('View All Expenses'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.accentColor,
-                              foregroundColor: Colors.white,
-                              padding: EdgeInsets.symmetric(
-                                vertical: Responsive.padding(context),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+        return Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: Responsive.padding(context),
+                vertical: Responsive.smallSpacing(context),
               ),
-            );
-          },
+              child: _buildFilterChips(context),
+            ),
+            Expanded(
+              child: monthlyHistory.isEmpty
+                  ? _buildEmptyState(context)
+                  : ListView.builder(
+                      padding: EdgeInsets.symmetric(
+                          horizontal: Responsive.padding(context)),
+                      itemCount: monthlyHistory.length,
+                      itemBuilder: (context, index) {
+                        return _buildMonthCard(context, monthlyHistory[index]);
+                      },
+                    ),
+            ),
+          ],
         );
       },
+    );
+  }
+
+  Widget _buildFilterChips(BuildContext context) {
+    return Wrap(
+      spacing: Responsive.smallSpacing(context),
+      children: [
+        ChoiceChip(
+          label: const Text('All'),
+          selected: _filter == null,
+          onSelected: (_) => setState(() => _filter = null),
+        ),
+        ChoiceChip(
+          label: const Text('Expense'),
+          selected: _filter == TransactionType.expense,
+          onSelected: (_) => setState(() => _filter = TransactionType.expense),
+        ),
+        ChoiceChip(
+          label: const Text('Income'),
+          selected: _filter == TransactionType.income,
+          onSelected: (_) => setState(() => _filter = TransactionType.income),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMonthCard(BuildContext context, PeriodSummary data) {
+    final filteredTransactions = _filter == null
+        ? data.transactions
+        : data.transactions.where((t) => t.type == _filter).toList();
+    final categoryTotals = _filter == TransactionType.income
+        ? data.incomeCategoryTotals
+        : data.expenseCategoryTotals;
+
+    return Card(
+      margin: EdgeInsets.only(bottom: Responsive.spacing(context)),
+      child: ExpansionTile(
+        title: Text(
+          data.label,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        children: [
+          Padding(
+            padding: EdgeInsets.all(Responsive.padding(context)),
+            child: Column(
+              children: [
+                _buildSummaryRow(context, 'Income', data.income, isIncome: true),
+                _buildSummaryRow(context, 'Total Expenses', data.expenses, isExpense: true),
+                const Divider(color: AppTheme.accentColor),
+                _buildSummaryRow(context, 'Net Savings', data.netSavings, isRemaining: true),
+                SizedBox(height: Responsive.spacing(context)),
+                _buildCategoryBreakdown(
+                  context,
+                  _filter == TransactionType.income ? 'Income Categories' : 'Expense Categories',
+                  categoryTotals,
+                ),
+                SizedBox(height: Responsive.spacing(context)),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => TransactionsListScreen(
+                            periodLabel: data.label,
+                            transactions: filteredTransactions,
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.list_alt),
+                    label: const Text('View All Transactions'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.accentColor,
+                      foregroundColor: Colors.white,
+                      padding: EdgeInsets.symmetric(
+                        vertical: Responsive.padding(context),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -108,10 +149,10 @@ class HistoryPage extends StatelessWidget {
     bool isRemaining = false,
   }) {
     Color amountColor = AppTheme.textColor;
-    if (isIncome) amountColor = Colors.green;
-    if (isExpense) amountColor = AppTheme.accentColor;
+    if (isIncome) amountColor = AppTheme.accentColor;
+    if (isExpense) amountColor = AppTheme.errorColor;
     if (isRemaining) {
-      amountColor = amount >= 0 ? Colors.green : AppTheme.errorColor;
+      amountColor = amount >= 0 ? AppTheme.accentColor : AppTheme.errorColor;
     }
 
     return Padding(
@@ -141,13 +182,17 @@ class HistoryPage extends StatelessWidget {
 
   Widget _buildCategoryBreakdown(
     BuildContext context,
+    String title,
     Map<String, double> categoryTotals,
   ) {
+    if (categoryTotals.isEmpty) {
+      return const SizedBox.shrink();
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Category Breakdown',
+          title,
           style: Theme.of(context).textTheme.titleMedium,
         ),
         SizedBox(height: Responsive.smallSpacing(context)),
@@ -197,7 +242,7 @@ class HistoryPage extends StatelessWidget {
           ),
           SizedBox(height: Responsive.smallSpacing(context)),
           Text(
-            'Start adding expenses to see your history',
+            'Start adding transactions to see your history',
             style: Theme.of(context).textTheme.bodyLarge,
           ),
         ],

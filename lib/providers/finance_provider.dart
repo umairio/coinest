@@ -1,0 +1,281 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:intl/intl.dart';
+import 'package:uuid/uuid.dart';
+import 'dart:convert';
+import '../models/transaction_record.dart';
+import '../models/transaction_type.dart';
+import '../models/period_summary.dart';
+import '../services/database_helper.dart';
+
+/// Single source of truth for all income/expense data. SQLite (via
+/// [DatabaseHelper]) is the only persistence for transactions; SharedPreferences
+/// is used only for the one-time migration of data from the old
+/// SharedPreferences-backed expense list, plus custom-category lists and the
+/// notification toggle (handled elsewhere).
+class FinanceProvider with ChangeNotifier {
+  static const _migratedPrefsFlagKey = 'migrated_prefs_expenses_v1';
+  static const _legacyExpensesKey = 'expenses';
+
+  final SharedPreferences _prefs;
+  final DatabaseHelper _dbHelper = DatabaseHelper.instance;
+  List<TransactionRecord> _all = [];
+  bool _isLoading = true;
+
+  FinanceProvider(this._prefs) {
+    _init();
+  }
+
+  bool get isLoading => _isLoading;
+
+  Future<void> _init() async {
+    await _migrateLegacyPrefsExpenses();
+    await _loadAll();
+    _isLoading = false;
+    notifyListeners();
+  }
+
+  /// One-time migration: the previous provider wrote expenses to
+  /// SharedPreferences (JSON, key 'expenses') in some code paths while others
+  /// wrote to SQLite directly, so a real device could have expenses that only
+  /// ever landed in SharedPreferences. Carry those forward into SQLite once.
+  Future<void> _migrateLegacyPrefsExpenses() async {
+    if (_prefs.getBool(_migratedPrefsFlagKey) == true) return;
+
+    final legacyJson = _prefs.getStringList(_legacyExpensesKey) ?? [];
+    if (legacyJson.isNotEmpty) {
+      final existingIds = (await _dbHelper.getAllTransactions()).map((t) => t.id).toSet();
+      final toInsert = <TransactionRecord>[];
+      for (final jsonStr in legacyJson) {
+        try {
+          final map = json.decode(jsonStr) as Map<String, dynamic>;
+          final id = map['id'] as String;
+          if (existingIds.contains(id)) continue;
+          toInsert.add(TransactionRecord(
+            id: id,
+            type: TransactionType.expense,
+            category: map['category'] as String,
+            amount: (map['amount'] as num).toDouble(),
+            date: DateTime.parse(map['date'] as String),
+            description: map['description'] as String? ?? '',
+          ));
+        } catch (_) {
+          // Skip malformed legacy entries rather than fail the whole migration.
+        }
+      }
+      if (toInsert.isNotEmpty) {
+        await _dbHelper.insertTransactions(toInsert);
+      }
+    }
+
+    await _prefs.setBool(_migratedPrefsFlagKey, true);
+    await _prefs.remove(_legacyExpensesKey);
+  }
+
+  Future<void> _loadAll() async {
+    _all = await _dbHelper.getAllTransactions();
+    notifyListeners();
+  }
+
+  // ---- CRUD ----
+
+  Future<void> addTransaction({
+    required TransactionType type,
+    required String category,
+    required double amount,
+    required DateTime date,
+    required String description,
+  }) async {
+    final tx = TransactionRecord(
+      id: const Uuid().v4(),
+      type: type,
+      category: category,
+      amount: amount,
+      date: date,
+      description: description,
+    );
+    await _dbHelper.insertTransaction(tx);
+    await _loadAll();
+  }
+
+  Future<void> updateTransaction(TransactionRecord transaction) async {
+    await _dbHelper.updateTransaction(transaction);
+    await _loadAll();
+  }
+
+  Future<void> deleteTransaction(String id) async {
+    await _dbHelper.deleteTransaction(id);
+    await _loadAll();
+  }
+
+  Future<void> clearAllData() async {
+    await _dbHelper.deleteAllTransactions();
+    await _loadAll();
+  }
+
+  /// Bulk-imports transactions (e.g. from a CSV) in one batch. Returns the
+  /// number of rows inserted.
+  Future<int> bulkImportTransactions(List<TransactionRecord> transactions) async {
+    final count = await _dbHelper.insertTransactions(transactions);
+    await _loadAll();
+    return count;
+  }
+
+  // ---- Raw access ----
+
+  List<TransactionRecord> get allTransactions => List.unmodifiable(_all);
+
+  List<TransactionRecord> forRange(DateTimeRange range) {
+    return _all
+        .where((t) => !t.date.isBefore(range.start) && !t.date.isAfter(range.end))
+        .toList();
+  }
+
+  DateTimeRange monthRange(DateTime month) {
+    final start = DateTime(month.year, month.month, 1);
+    final end = DateTime(month.year, month.month + 1, 0, 23, 59, 59);
+    return DateTimeRange(start: start, end: end);
+  }
+
+  /// The full span of recorded data, or today (zero-width) if there's none.
+  DateTimeRange get allTimeRange {
+    if (_all.isEmpty) {
+      final now = DateTime.now();
+      return DateTimeRange(start: now, end: now);
+    }
+    final dates = _all.map((t) => t.date);
+    return DateTimeRange(
+      start: dates.reduce((a, b) => a.isBefore(b) ? a : b),
+      end: dates.reduce((a, b) => a.isAfter(b) ? a : b),
+    );
+  }
+
+  // ---- Current-month convenience (Dashboard) ----
+
+  List<TransactionRecord> get currentMonthTransactions => forRange(monthRange(DateTime.now()));
+
+  List<TransactionRecord> get currentMonthExpenses =>
+      currentMonthTransactions.where((t) => t.isExpense).toList();
+
+  List<TransactionRecord> get currentMonthIncome =>
+      currentMonthTransactions.where((t) => t.isIncome).toList();
+
+  double get totalIncomeThisMonth => _sum(currentMonthIncome);
+
+  double get totalExpensesThisMonth => _sum(currentMonthExpenses);
+
+  double get netSavingsThisMonth => totalIncomeThisMonth - totalExpensesThisMonth;
+
+  Map<String, double> get categoryTotalsThisMonth => _categoryTotals(currentMonthExpenses);
+
+  List<TransactionRecord> getTransactionsForMonth(DateTime month) => forRange(monthRange(month));
+
+  // ---- Shared reporting engine (Dashboard + History + Reports) ----
+
+  double _sum(Iterable<TransactionRecord> txs) => txs.fold(0.0, (s, t) => s + t.amount);
+
+  Map<String, double> _categoryTotals(Iterable<TransactionRecord> txs) {
+    final totals = <String, double>{};
+    for (final t in txs) {
+      totals[t.category] = (totals[t.category] ?? 0) + t.amount;
+    }
+    return totals;
+  }
+
+  PeriodSummary summarizeRange(DateTimeRange range, {String? label}) {
+    final txs = forRange(range);
+    final incomeTxs = txs.where((t) => t.isIncome).toList();
+    final expenseTxs = txs.where((t) => t.isExpense).toList();
+    return PeriodSummary(
+      label: label ?? DateFormat('d MMM yyyy').format(range.start),
+      range: range,
+      income: _sum(incomeTxs),
+      expenses: _sum(expenseTxs),
+      expenseCategoryTotals: _categoryTotals(expenseTxs),
+      incomeCategoryTotals: _categoryTotals(incomeTxs),
+      transactions: txs,
+    );
+  }
+
+  /// Compares two explicit ranges (the caller decides what "previous" means:
+  /// the previous calendar month/quarter/year for calendar-aligned periods,
+  /// or an equal-length preceding window for a custom range).
+  PeriodComparison compareRanges(DateTimeRange current, DateTimeRange previous,
+      {String? currentLabel, String? previousLabel}) {
+    return PeriodComparison(
+      current: summarizeRange(current, label: currentLabel),
+      previous: summarizeRange(previous, label: previousLabel),
+    );
+  }
+
+  List<TrendPoint> trendForRange(DateTimeRange range, TrendGranularity granularity) {
+    final order = <DateTime>[];
+    final buckets = <DateTime, TrendPoint>{};
+    var cursor = _bucketStart(range.start, granularity);
+    while (!cursor.isAfter(range.end)) {
+      order.add(cursor);
+      buckets[cursor] = TrendPoint(label: _bucketLabel(cursor, granularity), income: 0, expenses: 0);
+      cursor = _nextBucket(cursor, granularity);
+    }
+    for (final t in forRange(range)) {
+      final key = _bucketStart(t.date, granularity);
+      final existing = buckets[key];
+      if (existing == null) continue;
+      buckets[key] = TrendPoint(
+        label: existing.label,
+        income: existing.income + (t.isIncome ? t.amount : 0),
+        expenses: existing.expenses + (t.isExpense ? t.amount : 0),
+      );
+    }
+    return order.map((k) => buckets[k]!).toList();
+  }
+
+  DateTime _bucketStart(DateTime d, TrendGranularity g) {
+    switch (g) {
+      case TrendGranularity.day:
+        return DateTime(d.year, d.month, d.day);
+      case TrendGranularity.month:
+        return DateTime(d.year, d.month, 1);
+      case TrendGranularity.year:
+        return DateTime(d.year, 1, 1);
+    }
+  }
+
+  DateTime _nextBucket(DateTime bucketStart, TrendGranularity g) {
+    switch (g) {
+      case TrendGranularity.day:
+        return bucketStart.add(const Duration(days: 1));
+      case TrendGranularity.month:
+        return DateTime(bucketStart.year, bucketStart.month + 1, 1);
+      case TrendGranularity.year:
+        return DateTime(bucketStart.year + 1, 1, 1);
+    }
+  }
+
+  String _bucketLabel(DateTime d, TrendGranularity g) {
+    switch (g) {
+      case TrendGranularity.day:
+        return DateFormat('d MMM').format(d);
+      case TrendGranularity.month:
+        return DateFormat('MMM yy').format(d);
+      case TrendGranularity.year:
+        return DateFormat('yyyy').format(d);
+    }
+  }
+
+  /// Real per-month history (replaces the old version, which reused a single
+  /// flat manually-entered income figure for every month).
+  List<PeriodSummary> getMonthlyHistory() {
+    if (_all.isEmpty) return [];
+    final Map<String, DateTimeRange> ranges = {};
+    for (final t in _all) {
+      final key = DateFormat('yyyy-MM').format(t.date);
+      ranges.putIfAbsent(key, () => monthRange(DateTime(t.date.year, t.date.month, 1)));
+    }
+    final summaries = ranges.values
+        .map((range) => summarizeRange(range, label: DateFormat('MMMM yyyy').format(range.start)))
+        .toList();
+    summaries.sort((a, b) => b.range.start.compareTo(a.range.start));
+    return summaries;
+  }
+}

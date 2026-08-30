@@ -1,14 +1,16 @@
-import 'dart:math' show min;
-
 import 'package:csv/csv.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 
-import '../providers/expense_provider.dart';
+import '../models/transaction_record.dart';
+import '../models/transaction_type.dart';
+import '../providers/finance_provider.dart';
 import '../services/export_service.dart';
 import '../services/notification_service.dart';
+import '../utils/categories.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
 
@@ -20,8 +22,6 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  final _formKey = GlobalKey<FormState>();
-  final _incomeController = TextEditingController();
   bool _isNotificationsEnabled = false;
   final _notificationService = NotificationService();
   final _exportService = ExportService();
@@ -35,35 +35,8 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
-      _incomeController.text =
-          prefs.getDouble('monthly_income')?.toString() ?? '';
       _isNotificationsEnabled = prefs.getBool('notifications_enabled') ?? false;
     });
-  }
-
-  Future<void> _updateIncome() async {
-    if (_formKey.currentState!.validate()) {
-      final prefs = await SharedPreferences.getInstance();
-      final monthlyIncome = double.parse(_incomeController.text);
-
-      await prefs.setDouble('monthly_income', monthlyIncome);
-
-      if (!mounted) return;
-
-      final provider = Provider.of<ExpenseProvider>(context, listen: false);
-      provider.setMonthlyIncome(monthlyIncome);
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Monthly income updated'),
-          backgroundColor: AppTheme.accentColor,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-        ),
-      );
-    }
   }
 
   Future<void> _toggleNotifications(bool value) async {
@@ -76,7 +49,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
     if (!mounted) return;
 
-    final provider = Provider.of<ExpenseProvider>(context, listen: false);
+    final provider = Provider.of<FinanceProvider>(context, listen: false);
 
     if (value) {
       await _notificationService.scheduleDailyReminder(provider);
@@ -84,6 +57,7 @@ class _SettingsPageState extends State<SettingsPage> {
       await _notificationService.cancelReminder();
     }
 
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content:
@@ -98,8 +72,22 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _exportData() async {
-    final provider = Provider.of<ExpenseProvider>(context, listen: false);
+    final provider = Provider.of<FinanceProvider>(context, listen: false);
     await _exportService.exportToCSV(provider, context);
+  }
+
+  void _showSnack(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? AppTheme.errorColor : AppTheme.accentColor,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+      ),
+    );
   }
 
   Future<void> _importCSV() async {
@@ -107,65 +95,121 @@ class _SettingsPageState extends State<SettingsPage> {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['csv'],
-        withData: true, // Ensure we get the file data
+        withData: true,
       );
-
-      if (result == null) {
-        debugPrint("No file selected");
-        return;
-      }
-
-      debugPrint("File picked: ${result.files.first.name}");
-      debugPrint("File size: ${result.files.first.size} bytes");
+      if (result == null) return;
 
       final bytes = result.files.first.bytes;
       if (bytes == null) {
-        debugPrint("File bytes are null");
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Could not read the file. Please try again.'),
-            backgroundColor: AppTheme.errorColor,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-        );
+        _showSnack('Could not read the file. Please try again.', isError: true);
         return;
       }
 
-      debugPrint("File bytes length: ${bytes.length}");
       final csvString = String.fromCharCodes(bytes);
-      debugPrint("CSV string length: ${csvString.length}");
-      debugPrint(
-          "First 100 characters of CSV: ${csvString.substring(0, min(100, csvString.length))}");
-
-      // Split the CSV string into lines and parse each line
-      final lines = csvString.split('\n');
-      debugPrint("Number of lines: ${lines.length}");
-
-      if (lines.isEmpty || lines.length < 2) {
-        throw Exception('Invalid CSV format: File is empty or has no data');
+      final lines = csvString.split('\n').where((l) => l.trim().isNotEmpty).toList();
+      if (lines.length < 2) {
+        throw Exception('Invalid CSV format: file is empty or has no data');
       }
 
-      final provider = Provider.of<ExpenseProvider>(context, listen: false);
-      // First, scan for summary rows to extract Total Budget
-      double? csvMonthlyIncome;
+      final header = const CsvToListConverter()
+          .convert(lines[0])[0]
+          .map((c) => c.toString().trim().toLowerCase())
+          .toList();
+      final typeIdx = header.indexOf('type');
+      final dateIdx = header.indexOf('date');
+      final amountIdx = header.indexOf('amount');
+      final categoryIdx = header.indexOf('category');
+      final descIdx = header.indexOf('description');
+      final requiredIdx = [typeIdx, dateIdx, amountIdx, categoryIdx];
+      if (requiredIdx.contains(-1)) {
+        throw Exception('CSV must have Type, Date, Amount, and Category columns');
+      }
+      final maxRequiredIdx = requiredIdx.reduce((a, b) => a > b ? a : b);
+
+      final prefs = await SharedPreferences.getInstance();
+      final existingCustomExpense = prefs.getStringList(Categories.customExpenseCategoriesKey) ?? [];
+      final existingCustomIncome = prefs.getStringList(Categories.customIncomeCategoriesKey) ?? [];
+      final newExpenseCats = <String>{};
+      final newIncomeCats = <String>{};
+
+      // Case-insensitive lookup so e.g. "food" in the source data resolves to
+      // the canonical "Food" rather than becoming a separate category.
+      final expenseCanonical = <String, String>{
+        for (final c in [...Categories.expense, ...existingCustomExpense]) c.toLowerCase(): c,
+      };
+      final incomeCanonical = <String, String>{
+        for (final c in [...Categories.income, ...existingCustomIncome]) c.toLowerCase(): c,
+      };
+
+      const uuid = Uuid();
+      final parsed = <TransactionRecord>[];
+      var skipped = 0;
+
       for (var i = 1; i < lines.length; i++) {
-        if (lines[i].trim().isEmpty) continue;
         final row = const CsvToListConverter().convert(lines[i])[0];
-        final label = row[0].toString().toLowerCase();
-        if (label.contains('total budget') && row.length >= 2) {
-          final value = double.tryParse(row[1].toString());
-          if (value != null) {
-            csvMonthlyIncome = value;
-            break;
+        if (row.length <= maxRequiredIdx) {
+          skipped++;
+          continue;
+        }
+
+        final typeStr = row[typeIdx].toString().trim().toLowerCase();
+        final type = typeStr == 'income'
+            ? TransactionType.income
+            : typeStr == 'expense'
+                ? TransactionType.expense
+                : null;
+        if (type == null) {
+          skipped++;
+          continue;
+        }
+
+        final amount = double.tryParse(row[amountIdx].toString().trim());
+        if (amount == null) {
+          skipped++;
+          continue;
+        }
+
+        DateTime? date;
+        try {
+          date = DateTime.parse(row[dateIdx].toString().trim());
+        } catch (_) {
+          date = null;
+        }
+        if (date == null) {
+          skipped++;
+          continue;
+        }
+
+        var category = row[categoryIdx].toString().trim();
+        if (category.isEmpty) category = 'Other';
+        final canonical =
+            (type == TransactionType.expense ? expenseCanonical : incomeCanonical)[category.toLowerCase()];
+        if (canonical != null) category = canonical;
+
+        final description =
+            (descIdx != -1 && row.length > descIdx) ? row[descIdx].toString().trim() : '';
+
+        parsed.add(TransactionRecord(
+          id: uuid.v4(),
+          type: type,
+          category: category,
+          amount: amount,
+          date: date,
+          description: description,
+        ));
+
+        if (type == TransactionType.expense) {
+          if (!Categories.expense.contains(category) && !existingCustomExpense.contains(category)) {
+            newExpenseCats.add(category);
+          }
+        } else {
+          if (!Categories.income.contains(category) && !existingCustomIncome.contains(category)) {
+            newIncomeCats.add(category);
           }
         }
       }
 
-      // Show dialog to choose between replace or append
+      if (!mounted) return;
       final shouldReplace = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -174,107 +218,56 @@ class _SettingsPageState extends State<SettingsPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Found ${lines.length - 1} expenses to import.'),
+              Text('Found ${parsed.length} transactions to import'
+                  '${skipped > 0 ? ' ($skipped skipped)' : ''}.'),
               const SizedBox(height: 16),
               const Text('How would you like to import the data?'),
             ],
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context, false), // Append
+              onPressed: () => Navigator.pop(context, false),
               child: const Text('Append'),
             ),
             TextButton(
-              onPressed: () => Navigator.pop(context, true), // Replace
-              style: TextButton.styleFrom(
-                foregroundColor: AppTheme.errorColor,
-              ),
+              onPressed: () => Navigator.pop(context, true),
+              style: TextButton.styleFrom(foregroundColor: AppTheme.errorColor),
               child: const Text('Replace All'),
             ),
           ],
         ),
       );
+      if (shouldReplace == null) return;
 
-      if (shouldReplace == null) return; // User cancelled
-
-      if (shouldReplace) {
-        provider.clearAllData();
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.remove('monthly_income');
-        if (csvMonthlyIncome != null) {
-          await prefs.setDouble('monthly_income', csvMonthlyIncome);
-          provider.setMonthlyIncome(csvMonthlyIncome);
-          setState(() {
-            _incomeController.text = csvMonthlyIncome.toString();
-          });
-        }
+      if (newExpenseCats.isNotEmpty) {
+        await prefs.setStringList(
+          Categories.customExpenseCategoriesKey,
+          [...existingCustomExpense, ...newExpenseCats],
+        );
       }
-
-      // Now process and add expenses as before
-      for (var i = 1; i < lines.length; i++) {
-        if (lines[i].trim().isEmpty) continue;
-        final row = const CsvToListConverter().convert(lines[i])[0];
-        // Skip summary rows
-        final label = row[0].toString().toLowerCase();
-        if (label.contains('summary') ||
-            label.contains('total') ||
-            label.contains('remaining')) {
-          continue;
-        }
-        if (row.length != 4 || row[0].toString().trim().isEmpty) {
-          continue;
-        }
-        final dateStr = row[0].toString();
-        final category = row[1].toString();
-        final amount = double.tryParse(row[2].toString());
-        final description = row[3].toString();
-        if (amount == null) continue;
-        DateTime date;
-        try {
-          date = DateTime.parse(dateStr);
-        } catch (e) {
-          continue;
-        }
-        final currentMonth = DateTime.now();
-        if (date.year == currentMonth.year &&
-            date.month == currentMonth.month) {
-          provider.addExpense(
-            category: category,
-            amount: amount,
-            date: date,
-            description: description,
-          );
-        }
+      if (newIncomeCats.isNotEmpty) {
+        await prefs.setStringList(
+          Categories.customIncomeCategoriesKey,
+          [...existingCustomIncome, ...newIncomeCats],
+        );
       }
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            shouldReplace
-                ? 'Successfully replaced all data with ${lines.length - 1} expenses'
-                : 'Successfully imported ${lines.length - 1} expenses',
-          ),
-          backgroundColor: AppTheme.accentColor,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-        ),
+      final provider = Provider.of<FinanceProvider>(context, listen: false);
+      if (shouldReplace) {
+        await provider.clearAllData();
+      }
+      final imported = await provider.bulkImportTransactions(parsed);
+      final incomeCount = parsed.where((t) => t.isIncome).length;
+      final expenseCount = parsed.length - incomeCount;
+
+      _showSnack(
+        '${shouldReplace ? 'Replaced all data. ' : ''}'
+        'Imported $imported ($expenseCount expense, $incomeCount income). '
+        'Skipped $skipped.',
       );
     } catch (e) {
-      if (!mounted) return;
-      debugPrint("Error in _importCSV: $e");
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error importing CSV: ${e.toString()}'),
-          backgroundColor: AppTheme.errorColor,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-        ),
-      );
+      _showSnack('Error importing CSV: $e', isError: true);
     }
   }
 
@@ -285,88 +278,6 @@ class _SettingsPageState extends State<SettingsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Card(
-            child: Padding(
-              padding: EdgeInsets.all(Responsive.padding(context)),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Monthly Income',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    SizedBox(height: Responsive.spacing(context)),
-                    TextFormField(
-                      controller: _incomeController,
-                      decoration: InputDecoration(
-                        labelText: 'Enter your monthly income',
-                        labelStyle: const TextStyle(color: AppTheme.textColor),
-                        prefixText: 'Rs. ',
-                        prefixStyle: const TextStyle(color: AppTheme.textColor),
-                        suffixIcon: IconButton(
-                          icon: const Icon(Icons.refresh,
-                              color: AppTheme.accentColor),
-                          onPressed: () async {
-                            final prefs = await SharedPreferences.getInstance();
-                            final income =
-                                prefs.getDouble('monthly_income') ?? 0.0;
-                            setState(() {
-                              _incomeController.text = income.toString();
-                            });
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: const Text('Monthly income refreshed'),
-                                backgroundColor: AppTheme.accentColor,
-                                behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      style: const TextStyle(color: AppTheme.textColor),
-                      keyboardType: TextInputType.number,
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Please enter your monthly income';
-                        }
-                        if (double.tryParse(value) == null) {
-                          return 'Please enter a valid number';
-                        }
-                        return null;
-                      },
-                    ),
-                    SizedBox(height: Responsive.spacing(context)),
-                    SizedBox(
-                      height: Responsive.buttonHeight(context),
-                      child: ElevatedButton(
-                        onPressed: _updateIncome,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.accentColor,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: Text(
-                          'Update Income',
-                          style: TextStyle(
-                            fontSize: Responsive.body(context),
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          SizedBox(height: Responsive.spacing(context)),
           Card(
             child: Padding(
               padding: EdgeInsets.all(Responsive.padding(context)),
@@ -436,22 +347,13 @@ class _SettingsPageState extends State<SettingsPage> {
                               ),
                               TextButton(
                                 onPressed: () {
-                                  final provider = Provider.of<ExpenseProvider>(
+                                  final provider = Provider.of<FinanceProvider>(
                                     context,
                                     listen: false,
                                   );
                                   provider.clearAllData();
                                   Navigator.pop(context);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: const Text('All data cleared'),
-                                      backgroundColor: AppTheme.accentColor,
-                                      behavior: SnackBarBehavior.floating,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                    ),
-                                  );
+                                  _showSnack('All data cleared');
                                 },
                                 child: const Text(
                                   'Clear',
@@ -497,7 +399,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   _buildInfoTile(
                     icon: Icons.info,
                     title: 'Version',
-                    trailing: '1.3.0',
+                    trailing: '1.0.0',
                   ),
                 ],
               ),
@@ -553,11 +455,5 @@ class _SettingsPageState extends State<SettingsPage> {
           : Icon(trailing as IconData, color: AppTheme.accentColor),
       onTap: onTap,
     );
-  }
-
-  @override
-  void dispose() {
-    _incomeController.dispose();
-    super.dispose();
   }
 }

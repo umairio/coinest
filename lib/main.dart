@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'providers/expense_provider.dart';
+import 'providers/finance_provider.dart';
 import 'pages/dashboard_page.dart';
-import 'pages/add_expense_page.dart';
+import 'pages/add_transaction_page.dart';
 import 'pages/settings_page.dart';
 import 'pages/history_page.dart';
+import 'pages/reports_page.dart';
 import 'utils/theme.dart';
 import 'services/notification_service.dart';
 
@@ -18,7 +19,7 @@ void main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(
-          create: (context) => ExpenseProvider(prefs),
+          create: (context) => FinanceProvider(prefs),
         ),
       ],
       child: const MyApp(),
@@ -61,8 +62,9 @@ class _HomePageState extends State<HomePage> {
         index: _selectedIndex,
         children: const [
           DashboardPage(),
-          AddExpensePage(),
+          AddTransactionPage(),
           HistoryPage(),
+          ReportsPage(),
           SettingsPage(),
         ],
       ),
@@ -81,11 +83,15 @@ class _HomePageState extends State<HomePage> {
           ),
           NavigationDestination(
             icon: Icon(Icons.add_circle),
-            label: 'Add Expense',
+            label: 'Add',
           ),
           NavigationDestination(
             icon: Icon(Icons.history),
             label: 'History',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.bar_chart),
+            label: 'Reports',
           ),
           NavigationDestination(
             icon: Icon(Icons.settings),

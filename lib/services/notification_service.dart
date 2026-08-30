@@ -1,7 +1,7 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest.dart' as tz;
-import '../providers/expense_provider.dart';
+import '../providers/finance_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -84,9 +84,9 @@ class NotificationService {
     );
   }
 
-  Future<bool> _hasExpensesForToday(ExpenseProvider provider) async {
+  Future<bool> _hasExpensesForToday(FinanceProvider provider) async {
     final today = DateTime.now();
-    final expenses = provider.expenses.where((expense) {
+    final expenses = provider.currentMonthExpenses.where((expense) {
       return expense.date.year == today.year &&
           expense.date.month == today.month &&
           expense.date.day == today.day;
@@ -94,7 +94,7 @@ class NotificationService {
     return expenses.isNotEmpty;
   }
 
-  Future<void> _checkAndScheduleReminder(ExpenseProvider provider) async {
+  Future<void> _checkAndScheduleReminder(FinanceProvider provider) async {
     final prefs = await SharedPreferences.getInstance();
     final lastCheckDate = prefs.getString(_lastCheckKey);
     final today = DateTime.now().toIso8601String().split('T')[0];
@@ -186,7 +186,7 @@ class NotificationService {
     }
   }
 
-  Future<void> scheduleDailyReminder(ExpenseProvider provider) async {
+  Future<void> scheduleDailyReminder(FinanceProvider provider) async {
     await _checkAndScheduleReminder(provider);
   }
 

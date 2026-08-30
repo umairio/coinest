@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
-import '../models/expense.dart';
+import '../models/transaction_record.dart';
+import 'db_factory.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
@@ -15,77 +16,118 @@ class DatabaseHelper {
   }
 
   Future<Database> _initDB(String filePath) async {
+    configureDatabaseFactory();
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, filePath);
 
     return await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: _createDB,
+      onUpgrade: _onUpgrade,
     );
   }
 
   Future<void> _createDB(Database db, int version) async {
+    await _createTransactionsTable(db);
+  }
+
+  Future<void> _createTransactionsTable(Database db) async {
     await db.execute('''
-      CREATE TABLE expenses (
+      CREATE TABLE transactions (
         id TEXT PRIMARY KEY,
+        type TEXT NOT NULL CHECK (type IN ('expense','income')),
         category TEXT NOT NULL,
         amount REAL NOT NULL,
         date TEXT NOT NULL,
-        description TEXT NOT NULL
+        description TEXT NOT NULL DEFAULT ''
       )
     ''');
+    await db.execute(
+      'CREATE INDEX idx_transactions_type_date ON transactions(type, date)',
+    );
   }
 
-  Future<void> insertExpense(Expense expense) async {
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await _createTransactionsTable(db);
+      final tableExists = Sqflite.firstIntValue(await db.rawQuery(
+            "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='expenses'",
+          )) ==
+          1;
+      if (tableExists) {
+        await db.execute('''
+          INSERT INTO transactions (id, type, category, amount, date, description)
+          SELECT id, 'expense', category, amount, date, description FROM expenses
+        ''');
+        await db.execute('DROP TABLE expenses');
+      }
+    }
+  }
+
+  Future<void> insertTransaction(TransactionRecord transaction) async {
     final db = await database;
     await db.insert(
-      'expenses',
-      expense.toMap(),
+      'transactions',
+      transaction.toMap(),
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
 
-  Future<List<Expense>> getAllExpenses() async {
+  /// Inserts many transactions in one batch (used by CSV import). Returns
+  /// the number of rows inserted.
+  Future<int> insertTransactions(List<TransactionRecord> transactions) async {
+    if (transactions.isEmpty) return 0;
     final db = await database;
-    final List<Map<String, dynamic>> maps = await db.query('expenses');
-    return List.generate(maps.length, (i) => Expense.fromMap(maps[i]));
+    final batch = db.batch();
+    for (final t in transactions) {
+      batch.insert(
+        'transactions',
+        t.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+    await batch.commit(noResult: true);
+    return transactions.length;
   }
 
-  Future<List<Expense>> getExpensesByMonth(DateTime month) async {
+  Future<List<TransactionRecord>> getAllTransactions() async {
+    final db = await database;
+    final maps = await db.query('transactions', orderBy: 'date DESC');
+    return maps.map(TransactionRecord.fromMap).toList();
+  }
+
+  Future<List<TransactionRecord>> getTransactionsByMonth(DateTime month) async {
     final db = await database;
     final startOfMonth = DateTime(month.year, month.month, 1);
-    final endOfMonth = DateTime(month.year, month.month + 1, 0);
+    final endOfMonth = DateTime(month.year, month.month + 1, 0, 23, 59, 59);
 
-    final List<Map<String, dynamic>> maps = await db.query(
-      'expenses',
+    final maps = await db.query(
+      'transactions',
       where: 'date BETWEEN ? AND ?',
       whereArgs: [startOfMonth.toIso8601String(), endOfMonth.toIso8601String()],
+      orderBy: 'date DESC',
     );
-    return List.generate(maps.length, (i) => Expense.fromMap(maps[i]));
+    return maps.map(TransactionRecord.fromMap).toList();
   }
 
-  Future<void> deleteExpense(String id) async {
+  Future<void> deleteTransaction(String id) async {
     final db = await database;
-    await db.delete(
-      'expenses',
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    await db.delete('transactions', where: 'id = ?', whereArgs: [id]);
   }
 
-  Future<void> deleteAllExpenses() async {
+  Future<void> deleteAllTransactions() async {
     final db = await database;
-    await db.delete('expenses');
+    await db.delete('transactions');
   }
 
-  Future<void> updateExpense(Expense expense) async {
+  Future<void> updateTransaction(TransactionRecord transaction) async {
     final db = await database;
     await db.update(
-      'expenses',
-      expense.toMap(),
+      'transactions',
+      transaction.toMap(),
       where: 'id = ?',
-      whereArgs: [expense.id],
+      whereArgs: [transaction.id],
     );
   }
 }

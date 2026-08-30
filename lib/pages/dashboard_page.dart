@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../providers/expense_provider.dart';
+import '../providers/finance_provider.dart';
 import '../utils/responsive.dart';
 import 'widgets/summary_card.dart';
 import 'widgets/pie_chart_card.dart';
 import 'widgets/bar_chart_card.dart';
 import 'widgets/line_chart_card.dart';
-import 'widgets/analytics_card.dart' hide EmptyStateCard;
+import 'widgets/analytics_card.dart';
 import 'widgets/search_bar_widget.dart';
-import 'widgets/recent_expenses_list.dart';
+import 'widgets/recent_transactions_list.dart';
 import 'widgets/empty_state_card.dart';
 
-/// Dashboard page showing summary, charts, analytics, search, and recent expenses.
+/// Dashboard page showing summary, charts, analytics, search, and recent transactions.
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
   @override
@@ -30,14 +30,15 @@ class _DashboardPageState extends State<DashboardPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<ExpenseProvider>(
-      builder: (context, expenseProvider, child) {
-        final filteredExpenses = _searchQuery.isEmpty
-            ? expenseProvider.expenses
-            : expenseProvider.expenses.where((expense) {
-                final desc = expense.description.toLowerCase();
-                final cat = expense.category.toLowerCase();
-                final amt = expense.amount.toString();
+    return Consumer<FinanceProvider>(
+      builder: (context, financeProvider, child) {
+        final currentMonthTransactions = financeProvider.currentMonthTransactions;
+        final filteredTransactions = _searchQuery.isEmpty
+            ? currentMonthTransactions
+            : currentMonthTransactions.where((transaction) {
+                final desc = transaction.description.toLowerCase();
+                final cat = transaction.category.toLowerCase();
+                final amt = transaction.amount.toString();
                 return desc.contains(_searchQuery) ||
                     cat.contains(_searchQuery) ||
                     amt.contains(_searchQuery);
@@ -47,19 +48,19 @@ class _DashboardPageState extends State<DashboardPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SummaryCard(provider: expenseProvider),
+              SummaryCard(provider: financeProvider),
               SizedBox(height: Responsive.spacing(context)),
               PieChartCard(
-                categoryTotals: expenseProvider.categoryTotals,
+                categoryTotals: financeProvider.categoryTotalsThisMonth,
                 emptyState: const EmptyStateCard(
                     message: 'No expenses recorded this month'),
               ),
               SizedBox(height: Responsive.spacing(context)),
-              BarChartCard(provider: expenseProvider),
+              BarChartCard(provider: financeProvider),
               SizedBox(height: Responsive.spacing(context)),
-              LineChartCard(provider: expenseProvider),
+              LineChartCard(provider: financeProvider),
               SizedBox(height: Responsive.spacing(context)),
-              AnalyticsCard(provider: expenseProvider),
+              AnalyticsCard(provider: financeProvider),
               SizedBox(height: Responsive.spacing(context)),
               SearchBarWidget(
                 controller: _searchController,
@@ -70,9 +71,9 @@ class _DashboardPageState extends State<DashboardPage> {
                 },
               ),
               SizedBox(height: Responsive.smallSpacing(context)),
-              RecentExpensesList(
-                expenses: filteredExpenses,
-                emptyState: const EmptyStateCard(message: 'No expenses found'),
+              RecentTransactionsList(
+                transactions: filteredTransactions,
+                emptyState: const EmptyStateCard(message: 'No transactions found'),
               ),
             ],
           ),

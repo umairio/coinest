@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
-import '../../providers/expense_provider.dart';
+import '../../models/period_summary.dart';
+import '../../providers/finance_provider.dart';
 import '../../utils/responsive.dart';
 import '../../utils/theme.dart';
 
 /// Displays the daily trend line chart for the current month.
 class LineChartCard extends StatelessWidget {
-  final ExpenseProvider provider;
+  final FinanceProvider provider;
   const LineChartCard({super.key, required this.provider});
 
   @override
   Widget build(BuildContext context) {
+    final range = provider.monthRange(DateTime.now());
+    final trend = provider.trendForRange(range, TrendGranularity.day);
+
     return Card(
       child: Padding(
         padding: EdgeInsets.all(Responsive.padding(context)),
@@ -27,7 +31,7 @@ class LineChartCard extends StatelessWidget {
                 LineChartData(
                   lineBarsData: [
                     LineChartBarData(
-                      spots: _createLineSpots(provider),
+                      spots: _createLineSpots(trend),
                       isCurved: true,
                       color: AppTheme.accentColor,
                       barWidth: 3,
@@ -50,13 +54,13 @@ class LineChartCard extends StatelessWidget {
                         interval: 3,
                         getTitlesWidget: (value, meta) {
                           final day = value.toInt();
-                          if (day == 31) {
+                          if (day < 1 || day > trend.length) {
                             return const SizedBox.shrink();
                           }
                           return Padding(
                             padding: const EdgeInsets.only(top: 8.0),
                             child: Text(
-                              value.toInt().toString(),
+                              day.toString(),
                               style: TextStyle(
                                 color: AppTheme.textColor,
                                 fontSize: Responsive.small(context),
@@ -97,20 +101,7 @@ class LineChartCard extends StatelessWidget {
     );
   }
 
-  List<FlSpot> _createLineSpots(ExpenseProvider provider) {
-    final List<FlSpot> spots = [];
-    final now = DateTime.now();
-    final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
-    for (int i = 1; i <= daysInMonth; i++) {
-      final day = DateTime(now.year, now.month, i);
-      final dayExpenses = provider.expenses
-          .where((expense) =>
-              expense.date.year == day.year &&
-              expense.date.month == day.month &&
-              expense.date.day == day.day)
-          .fold(0.0, (sum, expense) => sum + expense.amount);
-      spots.add(FlSpot(i.toDouble(), dayExpenses));
-    }
-    return spots;
+  List<FlSpot> _createLineSpots(List<TrendPoint> trend) {
+    return List.generate(trend.length, (i) => FlSpot((i + 1).toDouble(), trend[i].expenses));
   }
 }

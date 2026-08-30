@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
-import '../../providers/expense_provider.dart';
+import '../../providers/finance_provider.dart';
 import '../../utils/responsive.dart';
 import '../../utils/theme.dart';
 import 'package:intl/intl.dart';
+import 'empty_state_card.dart';
 
 /// Displays analytics: average per week, per day, most expensive week/day.
 class AnalyticsCard extends StatelessWidget {
-  final ExpenseProvider provider;
+  final FinanceProvider provider;
   const AnalyticsCard({super.key, required this.provider});
 
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    final expenses = provider.expenses;
+    final expenses = provider.currentMonthExpenses;
     if (expenses.isEmpty) {
       return const EmptyStateCard(message: 'No analytics available');
     }
@@ -212,37 +213,6 @@ class AnalyticsRow extends StatelessWidget {
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class EmptyStateCard extends StatelessWidget {
-  final String message;
-  const EmptyStateCard({super.key, required this.message});
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: EdgeInsets.all(Responsive.padding(context)),
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.account_balance_wallet,
-                size: Responsive.iconSize(context) * 2,
-                color: AppTheme.accentColor,
-              ),
-              SizedBox(height: Responsive.spacing(context)),
-              Text(
-                message,
-                style: Theme.of(context).textTheme.bodyLarge,
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
-import '../../providers/expense_provider.dart';
+import '../../models/period_summary.dart';
+import '../../providers/finance_provider.dart';
 import '../../utils/responsive.dart';
 import '../../utils/theme.dart';
 
 /// Displays the last 7 days expenses bar chart.
 class BarChartCard extends StatelessWidget {
-  final ExpenseProvider provider;
+  final FinanceProvider provider;
   const BarChartCard({super.key, required this.provider});
 
   @override
   Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final range = DateTimeRange(start: now.subtract(const Duration(days: 6)), end: now);
+    final trend = provider.trendForRange(range, TrendGranularity.day);
+    final maxExpense = trend.fold(0.0, (max, t) => t.expenses > max ? t.expenses : max);
+
     return Card(
       child: Padding(
         padding: EdgeInsets.all(Responsive.padding(context)),
@@ -26,12 +32,8 @@ class BarChartCard extends StatelessWidget {
               child: BarChart(
                 BarChartData(
                   alignment: BarChartAlignment.spaceAround,
-                  maxY: provider.expenses.fold(
-                          0.0,
-                          (max, expense) =>
-                              expense.amount > max ? expense.amount : max) *
-                      1.2,
-                  barGroups: _createBarGroups(context, provider),
+                  maxY: maxExpense > 0 ? maxExpense * 1.2 : 10,
+                  barGroups: _createBarGroups(context, trend),
                   borderData: FlBorderData(show: false),
                   gridData: const FlGridData(show: false),
                   titlesData: FlTitlesData(
@@ -41,12 +43,14 @@ class BarChartCard extends StatelessWidget {
                         showTitles: true,
                         reservedSize: 40,
                         getTitlesWidget: (value, meta) {
-                          final date = DateTime.now()
-                              .subtract(Duration(days: (6 - value).toInt()));
+                          final index = value.toInt();
+                          if (index < 0 || index >= trend.length) {
+                            return const SizedBox.shrink();
+                          }
                           return Padding(
                             padding: const EdgeInsets.only(top: 8.0),
                             child: Text(
-                              '${date.day.toString().padLeft(2, '0')}\n${_monthShort(date.month)}',
+                              trend[index].label.replaceFirst(' ', '\n'),
                               style: TextStyle(
                                 color: AppTheme.textColor,
                                 fontSize: Responsive.small(context),
@@ -88,51 +92,19 @@ class BarChartCard extends StatelessWidget {
     );
   }
 
-  List<BarChartGroupData> _createBarGroups(
-      BuildContext context, ExpenseProvider provider) {
-    final List<BarChartGroupData> barGroups = [];
-    final now = DateTime.now();
-    for (int i = 6; i >= 0; i--) {
-      final date = now.subtract(Duration(days: i));
-      final dayExpenses = provider.expenses
-          .where((expense) =>
-              expense.date.year == date.year &&
-              expense.date.month == date.month &&
-              expense.date.day == date.day)
-          .fold(0.0, (sum, expense) => sum + expense.amount);
-      barGroups.add(
-        BarChartGroupData(
-          x: 6 - i,
-          barRods: [
-            BarChartRodData(
-              toY: dayExpenses,
-              color: AppTheme.accentColor,
-              width: Responsive.isTablet(context) ? 20 : 12,
-              borderRadius: BorderRadius.circular(4),
-            ),
-          ],
-        ),
+  List<BarChartGroupData> _createBarGroups(BuildContext context, List<TrendPoint> trend) {
+    return List.generate(trend.length, (i) {
+      return BarChartGroupData(
+        x: i,
+        barRods: [
+          BarChartRodData(
+            toY: trend[i].expenses,
+            color: AppTheme.accentColor,
+            width: Responsive.isTablet(context) ? 20 : 12,
+            borderRadius: BorderRadius.circular(4),
+          ),
+        ],
       );
-    }
-    return barGroups;
-  }
-
-  String _monthShort(int month) {
-    const months = [
-      '',
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec'
-    ];
-    return months[month];
+    });
   }
 }

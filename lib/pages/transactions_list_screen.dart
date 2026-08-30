@@ -1,35 +1,39 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../models/expense.dart';
+import '../models/transaction_record.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
 
-class MonthlyExpensesScreen extends StatelessWidget {
-  final String monthYear;
-  final List<Expense> expenses;
+/// Pure display screen for a list of transactions (income and/or expense)
+/// for some period. Takes the already-filtered list from the caller.
+class TransactionsListScreen extends StatelessWidget {
+  final String periodLabel;
+  final List<TransactionRecord> transactions;
 
-  const MonthlyExpensesScreen({
+  const TransactionsListScreen({
     super.key,
-    required this.monthYear,
-    required this.expenses,
+    required this.periodLabel,
+    required this.transactions,
   });
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Expenses for $monthYear'),
+        title: Text('Transactions for $periodLabel'),
         backgroundColor: AppTheme.accentColor,
         foregroundColor: Colors.white,
       ),
-      body: expenses.isEmpty
+      body: transactions.isEmpty
           ? _buildEmptyState(context)
           : ListView.builder(
               padding: EdgeInsets.all(Responsive.padding(context)),
-              itemCount: expenses.length,
+              itemCount: transactions.length,
               itemBuilder: (context, index) {
-                final expense = expenses[index];
+                final transaction = transactions[index];
+                final color =
+                    transaction.isIncome ? AppTheme.accentColor : AppTheme.errorColor;
                 return Card(
                   margin: EdgeInsets.only(bottom: Responsive.spacing(context)),
                   child: Padding(
@@ -41,9 +45,9 @@ class MonthlyExpensesScreen extends StatelessWidget {
                           children: [
                             CircleAvatar(
                               radius: MediaQuery.of(context).size.width * 0.04,
-                              backgroundColor: AppTheme.accentColor,
+                              backgroundColor: color,
                               child: Text(
-                                expense.category[0],
+                                transaction.category[0],
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 12,
@@ -56,30 +60,20 @@ class MonthlyExpensesScreen extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    expense.description,
-                                    style:
-                                        Theme.of(context).textTheme.titleMedium,
+                                    transaction.description,
+                                    style: Theme.of(context).textTheme.titleMedium,
                                   ),
                                   Text(
-                                    DateFormat('dd MMM yyyy')
-                                        .format(expense.date),
-                                    style:
-                                        Theme.of(context).textTheme.bodySmall,
+                                    DateFormat('dd MMM yyyy').format(transaction.date),
+                                    style: Theme.of(context).textTheme.bodySmall,
                                   ),
                                 ],
                               ),
                             ),
                             Text(
-                              NumberFormat.currency(
-                                symbol: 'Rs. ',
-                                locale: 'en_PK',
-                                decimalDigits: 0,
-                              ).format(expense.amount),
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium
-                                  ?.copyWith(
-                                    color: AppTheme.accentColor,
+                              transaction.signedFormattedAmount,
+                              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    color: color,
                                     fontWeight: FontWeight.bold,
                                   ),
                             ),
@@ -90,11 +84,11 @@ class MonthlyExpensesScreen extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Category: ${expense.category}',
+                              'Category: ${transaction.category}',
                               style: Theme.of(context).textTheme.bodyMedium,
                             ),
                             Text(
-                              'Date: ${DateFormat('dd/MM/yyyy').format(expense.date)}',
+                              'Date: ${DateFormat('dd/MM/yyyy').format(transaction.date)}',
                               style: Theme.of(context).textTheme.bodyMedium,
                             ),
                           ],
@@ -120,12 +114,12 @@ class MonthlyExpensesScreen extends StatelessWidget {
           ),
           SizedBox(height: Responsive.spacing(context)),
           Text(
-            'No expenses for $monthYear',
+            'No transactions for $periodLabel',
             style: Theme.of(context).textTheme.titleLarge,
           ),
           SizedBox(height: Responsive.smallSpacing(context)),
           Text(
-            'Add some expenses to see them here',
+            'Add some transactions to see them here',
             style: Theme.of(context).textTheme.bodyLarge,
           ),
         ],

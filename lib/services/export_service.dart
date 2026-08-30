@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
-import '../providers/expense_provider.dart';
+import '../providers/finance_provider.dart';
 import 'package:flutter/material.dart';
 
 class ExportService {
@@ -9,7 +9,7 @@ class ExportService {
   ExportService._internal();
 
   Future<void> exportToCSV(
-      ExpenseProvider provider, BuildContext context) async {
+      FinanceProvider provider, BuildContext context) async {
     try {
       Directory? directory;
       if (Platform.isAndroid) {
@@ -22,22 +22,19 @@ class ExportService {
       if (directory == null) throw Exception('Cannot access storage directory');
 
       final csvContent = StringBuffer();
-      csvContent.writeln('Date,Category,Amount,Description');
-      for (var expense in provider.expenses) {
+      csvContent.writeln('Type,Date,Amount,Description,Category');
+      for (var transaction in provider.allTransactions) {
         csvContent.writeln(
-          '${expense.date.toIso8601String()},'
-          '${expense.category},'
-          '${expense.amount},'
-          '${expense.description.replaceAll(",", ";")}',
+          '${transaction.type.label},'
+          '${transaction.date.toIso8601String()},'
+          '${transaction.amount},'
+          '${transaction.description.replaceAll(",", ";")},'
+          '${transaction.category}',
         );
       }
-      csvContent.writeln('\nSummary');
-      csvContent.writeln('Total Budget,${provider.monthlyIncome}');
-      csvContent.writeln('Total Expenses,${provider.totalExpenses}');
-      csvContent.writeln('Remaining Budget,${provider.remainingBudget}');
 
       final file = File(
-          '${directory.path}/expense_report_${DateTime.now().toIso8601String().split('T')[0]}.csv');
+          '${directory.path}/finance_export_${DateTime.now().toIso8601String().split('T')[0]}.csv');
       await file.writeAsString(csvContent.toString());
 
       if (context.mounted) {

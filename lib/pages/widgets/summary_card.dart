@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../../providers/expense_provider.dart';
+import '../../providers/finance_provider.dart';
 import '../../utils/responsive.dart';
 import '../../utils/theme.dart';
 
-/// Displays the monthly summary (income, expenses, remaining budget).
+/// Displays the current month's summary (income, expenses, net savings).
 class SummaryCard extends StatelessWidget {
-  final ExpenseProvider provider;
+  final FinanceProvider provider;
   const SummaryCard({super.key, required this.provider});
 
   @override
@@ -22,14 +22,14 @@ class SummaryCard extends StatelessWidget {
             ),
             SizedBox(height: Responsive.smallSpacing(context)),
             _SummaryRow(
-                label: 'Monthly Income', amount: provider.monthlyIncome),
+                label: 'Income (This Month)', amount: provider.totalIncomeThisMonth),
             _SummaryRow(
-                label: 'Total Expenses', amount: provider.totalExpenses),
+                label: 'Total Expenses', amount: provider.totalExpensesThisMonth),
             const Divider(color: AppTheme.accentColor),
             _SummaryRow(
-              label: 'Remaining Budget',
-              amount: provider.remainingBudget,
-              isNegative: provider.remainingBudget < 0,
+              label: 'Net Savings',
+              amount: provider.netSavingsThisMonth,
+              isNegative: provider.netSavingsThisMonth < 0,
             ),
           ],
         ),
