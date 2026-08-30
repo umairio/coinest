@@ -43,7 +43,7 @@ dependencies:
   path_provider: ^2.1.2
   share_plus: ^7.2.1
   permission_handler: ^11.1.0
-  file_picker: ^6.1.1
+  file_picker: ^11.0.3
   csv: ^5.1.1
 
   # The following adds the Cupertino Icons font to your application.

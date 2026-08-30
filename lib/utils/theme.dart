@@ -18,7 +18,7 @@ class AppTheme {
       surface: secondaryColor,
       error: errorColor,
     ),
-    cardTheme: CardTheme(
+    cardTheme: CardThemeData(
       color: secondaryColor,
       elevation: 4,
       shape: RoundedRectangleBorder(

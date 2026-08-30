@@ -104,7 +104,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _importCSV() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final result = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['csv'],
         withData: true, // Ensure we get the file data
