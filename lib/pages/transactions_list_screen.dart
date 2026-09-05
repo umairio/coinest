@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../models/transaction_record.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
 import 'add_transaction_page.dart';
+import 'widgets/transaction_tile.dart';
 
 /// Display screen for a list of transactions (income and/or expense) for
 /// some period. Takes the already-filtered list from the caller; each
@@ -64,77 +64,9 @@ class _TransactionsListScreenState extends State<TransactionsListScreen> {
               itemCount: _transactions.length,
               itemBuilder: (context, index) {
                 final transaction = _transactions[index];
-                final color =
-                    transaction.isIncome ? AppTheme.accentColor : AppTheme.errorColor;
-                return Card(
-                  margin: EdgeInsets.only(bottom: Responsive.spacing(context)),
-                  child: InkWell(
-                    onTap: () => _editTransaction(transaction),
-                    child: Padding(
-                      padding: EdgeInsets.all(Responsive.padding(context)),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              CircleAvatar(
-                                radius: MediaQuery.of(context).size.width * 0.04,
-                                backgroundColor: color,
-                                child: Text(
-                                  transaction.category[0],
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                              SizedBox(width: Responsive.spacing(context)),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      transaction.description,
-                                      style: Theme.of(context).textTheme.titleMedium,
-                                    ),
-                                    Text(
-                                      DateFormat('dd MMM yyyy').format(transaction.date),
-                                      style: Theme.of(context).textTheme.bodySmall,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Text(
-                                transaction.signedFormattedAmount,
-                                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                      color: color,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                              ),
-                              Icon(
-                                Icons.chevron_right,
-                                color: AppTheme.textColor.withValues(alpha: 0.4),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: Responsive.smallSpacing(context)),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Category: ${transaction.category}',
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
-                              Text(
-                                'Date: ${DateFormat('dd/MM/yyyy').format(transaction.date)}',
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                return TransactionTile(
+                  transaction: transaction,
+                  onTap: () => _editTransaction(transaction),
                 );
               },
             ),

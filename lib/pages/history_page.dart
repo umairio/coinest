@@ -3,11 +3,16 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../models/period_summary.dart';
+import '../models/transaction_record.dart';
 import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
+import 'add_transaction_page.dart';
 import 'transactions_list_screen.dart';
+import 'widgets/transaction_tile.dart';
+
+enum _HistoryView { all, monthly }
 
 class HistoryPage extends StatefulWidget {
   const HistoryPage({super.key});
@@ -19,33 +24,42 @@ class HistoryPage extends StatefulWidget {
 class _HistoryPageState extends State<HistoryPage> {
   /// null = show both income and expense.
   TransactionType? _filter;
+  _HistoryView _view = _HistoryView.all;
 
   @override
   Widget build(BuildContext context) {
     return Consumer<FinanceProvider>(
       builder: (context, provider, child) {
-        final monthlyHistory = provider.getMonthlyHistory();
-
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: Responsive.padding(context),
                 vertical: Responsive.smallSpacing(context),
               ),
-              child: _buildFilterChips(context),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  SegmentedButton<_HistoryView>(
+                    segments: const [
+                      ButtonSegment(value: _HistoryView.all, label: Text('All')),
+                      ButtonSegment(
+                          value: _HistoryView.monthly, label: Text('Monthly')),
+                    ],
+                    selected: {_view},
+                    onSelectionChanged: (selection) =>
+                        setState(() => _view = selection.first),
+                  ),
+                  SizedBox(height: Responsive.smallSpacing(context)),
+                  _buildFilterChips(context),
+                ],
+              ),
             ),
             Expanded(
-              child: monthlyHistory.isEmpty
-                  ? _buildEmptyState(context)
-                  : ListView.builder(
-                      padding: EdgeInsets.symmetric(
-                          horizontal: Responsive.padding(context)),
-                      itemCount: monthlyHistory.length,
-                      itemBuilder: (context, index) {
-                        return _buildMonthCard(context, monthlyHistory[index]);
-                      },
-                    ),
+              child: _view == _HistoryView.all
+                  ? _buildAllTransactions(context, provider)
+                  : _buildMonthlyView(context, provider),
             ),
           ],
         );
@@ -53,8 +67,50 @@ class _HistoryPageState extends State<HistoryPage> {
     );
   }
 
+  Widget _buildAllTransactions(BuildContext context, FinanceProvider provider) {
+    final transactions = _filter == null
+        ? provider.allTransactions
+        : provider.allTransactions.where((t) => t.type == _filter).toList();
+
+    if (transactions.isEmpty) return _buildEmptyState(context);
+
+    return ListView.builder(
+      padding: EdgeInsets.all(Responsive.padding(context)),
+      itemCount: transactions.length,
+      itemBuilder: (context, index) {
+        final transaction = transactions[index];
+        return TransactionTile(
+          transaction: transaction,
+          onTap: () => _editTransaction(context, transaction),
+        );
+      },
+    );
+  }
+
+  Future<void> _editTransaction(
+      BuildContext context, TransactionRecord transaction) async {
+    await Navigator.of(context).push<TransactionEditResult>(
+      MaterialPageRoute(
+        builder: (context) => AddTransactionPage(existingTransaction: transaction),
+      ),
+    );
+  }
+
+  Widget _buildMonthlyView(BuildContext context, FinanceProvider provider) {
+    final monthlyHistory = provider.getMonthlyHistory();
+    if (monthlyHistory.isEmpty) return _buildEmptyState(context);
+    return ListView.builder(
+      padding: EdgeInsets.symmetric(horizontal: Responsive.padding(context)),
+      itemCount: monthlyHistory.length,
+      itemBuilder: (context, index) {
+        return _buildMonthCard(context, monthlyHistory[index]);
+      },
+    );
+  }
+
   Widget _buildFilterChips(BuildContext context) {
     return Wrap(
+      alignment: WrapAlignment.center,
       spacing: Responsive.smallSpacing(context),
       children: [
         ChoiceChip(
