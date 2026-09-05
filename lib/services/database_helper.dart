@@ -1,7 +1,18 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
+import 'package:uuid/uuid.dart';
 import '../models/transaction_record.dart';
+import '../models/wallet.dart';
 import 'db_factory.dart';
+
+/// Default wallets seeded on first run / upgrade, in display order.
+const _defaultWalletNames = [
+  'Alfalah',
+  'JazzCash',
+  'EasyPaisa',
+  'Savings',
+  'Nayapay',
+];
 
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
@@ -22,7 +33,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onCreate: _createDB,
       onUpgrade: _onUpgrade,
     );
@@ -30,6 +41,29 @@ class DatabaseHelper {
 
   Future<void> _createDB(Database db, int version) async {
     await _createTransactionsTable(db);
+    await _createWalletsTable(db);
+  }
+
+  Future<void> _createWalletsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE wallets (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        balance REAL NOT NULL DEFAULT 0,
+        sort_order INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+    const uuid = Uuid();
+    final batch = db.batch();
+    for (var i = 0; i < _defaultWalletNames.length; i++) {
+      batch.insert('wallets', {
+        'id': uuid.v4(),
+        'name': _defaultWalletNames[i],
+        'balance': 0.0,
+        'sort_order': i,
+      });
+    }
+    await batch.commit(noResult: true);
   }
 
   Future<void> _createTransactionsTable(Database db) async {
@@ -62,6 +96,9 @@ class DatabaseHelper {
         ''');
         await db.execute('DROP TABLE expenses');
       }
+    }
+    if (oldVersion < 3) {
+      await _createWalletsTable(db);
     }
   }
 
@@ -128,6 +165,24 @@ class DatabaseHelper {
       transaction.toMap(),
       where: 'id = ?',
       whereArgs: [transaction.id],
+    );
+  }
+
+  // ---- Wallets ----
+
+  Future<List<Wallet>> getAllWallets() async {
+    final db = await database;
+    final maps = await db.query('wallets', orderBy: 'sort_order ASC');
+    return maps.map(Wallet.fromMap).toList();
+  }
+
+  Future<void> updateWalletBalance(String id, double balance) async {
+    final db = await database;
+    await db.update(
+      'wallets',
+      {'balance': balance},
+      where: 'id = ?',
+      whereArgs: [id],
     );
   }
 }

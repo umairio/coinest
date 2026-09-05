@@ -125,6 +125,12 @@ class FinanceProvider with ChangeNotifier {
 
   List<TransactionRecord> get allTransactions => List.unmodifiable(_all);
 
+  /// All-time net (all income ever recorded minus all expenses ever recorded).
+  /// This is the basis for the computed "Cash in Hand" wallet: total money
+  /// minus whatever's sitting in the other named wallets.
+  double get totalNetWorth =>
+      _sum(_all.where((t) => t.isIncome)) - _sum(_all.where((t) => t.isExpense));
+
   List<TransactionRecord> forRange(DateTimeRange range) {
     return _all
         .where((t) => !t.date.isBefore(range.start) && !t.date.isAfter(range.end))

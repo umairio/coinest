@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'providers/finance_provider.dart';
+import 'providers/wallet_provider.dart';
 import 'pages/dashboard_page.dart';
 import 'pages/add_transaction_page.dart';
 import 'pages/settings_page.dart';
@@ -20,6 +21,9 @@ void main() async {
       providers: [
         ChangeNotifierProvider(
           create: (context) => FinanceProvider(prefs),
+        ),
+        ChangeNotifierProvider(
+          create: (context) => WalletProvider(),
         ),
       ],
       child: const MyApp(),

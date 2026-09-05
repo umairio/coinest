@@ -1,0 +1,291 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import '../../models/wallet.dart';
+import '../../providers/finance_provider.dart';
+import '../../providers/wallet_provider.dart';
+import '../../utils/responsive.dart';
+import '../../utils/theme.dart';
+
+class _WalletBrand {
+  final IconData icon;
+  final Color color;
+  const _WalletBrand(this.icon, this.color);
+}
+
+const _walletBrands = <String, _WalletBrand>{
+  'Alfalah': _WalletBrand(Icons.account_balance, Color(0xFF8B1E3F)),
+  'JazzCash': _WalletBrand(Icons.smartphone, Color(0xFFE01F27)),
+  'EasyPaisa': _WalletBrand(Icons.smartphone, Color(0xFF2E9E4F)),
+  'Nayapay': _WalletBrand(Icons.smartphone, Color(0xFF00B8A9)),
+  'Savings': _WalletBrand(Icons.savings, Color(0xFFC9A227)),
+};
+
+_WalletBrand _brandFor(String name) =>
+    _walletBrands[name] ??
+    const _WalletBrand(Icons.account_balance_wallet, AppTheme.accentColor);
+
+/// Shows the manually-tracked wallets as a row of tappable app logos, plus a
+/// computed "Cash in Hand" total (all-time net worth minus what's sitting in
+/// the other wallets) underneath. Tapping a logo replaces the whole row with
+/// that wallet's balance; tapping the balance opens the edit dialog, and the
+/// back arrow returns to the logo row.
+class WalletsCard extends StatefulWidget {
+  const WalletsCard({super.key});
+
+  @override
+  State<WalletsCard> createState() => _WalletsCardState();
+}
+
+class _WalletsCardState extends State<WalletsCard> {
+  String? _activeWalletId;
+
+  void _selectWallet(String id) => setState(() => _activeWalletId = id);
+  void _clearSelection() => setState(() => _activeWalletId = null);
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer2<FinanceProvider, WalletProvider>(
+      builder: (context, financeProvider, walletProvider, child) {
+        if (walletProvider.isLoading) return const SizedBox.shrink();
+        final wallets = walletProvider.wallets;
+        final cashInHand =
+            financeProvider.totalNetWorth - walletProvider.totalWalletBalance;
+
+        Wallet? activeWallet;
+        for (final w in wallets) {
+          if (w.id == _activeWalletId) {
+            activeWallet = w;
+            break;
+          }
+        }
+
+        return Card(
+          child: Padding(
+            padding: EdgeInsets.all(Responsive.padding(context)),
+            child: Column(
+              children: [
+                Text('Wallets', style: Theme.of(context).textTheme.titleLarge),
+                SizedBox(height: Responsive.spacing(context)),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  transitionBuilder: (child, animation) => ScaleTransition(
+                    scale: animation,
+                    child: FadeTransition(opacity: animation, child: child),
+                  ),
+                  child: activeWallet == null
+                      ? Wrap(
+                          key: const ValueKey('grid'),
+                          alignment: WrapAlignment.center,
+                          spacing: Responsive.smallSpacing(context) * 2,
+                          runSpacing: Responsive.smallSpacing(context) * 2,
+                          children: wallets
+                              .map((w) => _LogoChip(
+                                    key: ValueKey(w.id),
+                                    wallet: w,
+                                    brand: _brandFor(w.name),
+                                    onTap: () => _selectWallet(w.id),
+                                  ))
+                              .toList(),
+                        )
+                      : _WalletDetailRow(
+                          key: ValueKey('detail-${activeWallet.id}'),
+                          wallet: activeWallet,
+                          onTapAmount: () =>
+                              _editBalance(context, walletProvider, activeWallet!),
+                          onBack: _clearSelection,
+                        ),
+                ),
+                SizedBox(height: Responsive.spacing(context)),
+                const Divider(color: AppTheme.accentColor),
+                _CashInHandRow(amount: cashInHand),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _editBalance(
+      BuildContext context, WalletProvider provider, Wallet wallet) async {
+    final controller =
+        TextEditingController(text: wallet.balance.toStringAsFixed(0));
+    final result = await showDialog<double>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Edit ${wallet.name} Balance'),
+        content: TextField(
+          controller: controller,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(prefixText: 'Rs. '),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              final value = double.tryParse(controller.text.trim());
+              Navigator.pop(dialogContext, value);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (result != null) {
+      await provider.updateBalance(wallet.id, result);
+    }
+  }
+}
+
+class _LogoChip extends StatelessWidget {
+  final Wallet wallet;
+  final _WalletBrand brand;
+  final VoidCallback onTap;
+
+  const _LogoChip({
+    super.key,
+    required this.wallet,
+    required this.brand,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: SizedBox(
+        width: 72,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircleAvatar(
+              radius: 26,
+              backgroundColor: brand.color,
+              child: Icon(brand.icon, color: Colors.white, size: 26),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              wallet.name,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-width replacement for the logo grid once a wallet is selected: its
+/// name/icon for context, its balance (tap to edit), and a back arrow.
+class _WalletDetailRow extends StatelessWidget {
+  final Wallet wallet;
+  final VoidCallback onTapAmount;
+  final VoidCallback onBack;
+
+  const _WalletDetailRow({
+    super.key,
+    required this.wallet,
+    required this.onTapAmount,
+    required this.onBack,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = _brandFor(wallet.name);
+    return SizedBox(
+      width: double.infinity,
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 18,
+            backgroundColor: brand.color,
+            child: Icon(brand.icon, color: Colors.white, size: 18),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              wallet.name,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyLarge
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+          ),
+          InkWell(
+            onTap: onTapAmount,
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Text(
+                NumberFormat.currency(
+                  symbol: 'Rs. ',
+                  locale: 'en_PK',
+                  decimalDigits: 0,
+                ).format(wallet.balance),
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      color: AppTheme.accentColor,
+                      fontWeight: FontWeight.bold,
+                    ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          InkWell(
+            onTap: onBack,
+            borderRadius: BorderRadius.circular(24),
+            child: const Padding(
+              padding: EdgeInsets.all(8),
+              child: Icon(Icons.arrow_back, size: 32, color: AppTheme.textColor),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CashInHandRow extends StatelessWidget {
+  final double amount;
+  const _CashInHandRow({required this.amount});
+
+  @override
+  Widget build(BuildContext context) {
+    final isNegative = amount < 0;
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: Responsive.smallSpacing(context)),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            'Cash in Hand',
+            style: Theme.of(context)
+                .textTheme
+                .bodyLarge
+                ?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          Text(
+            NumberFormat.currency(
+              symbol: 'Rs. ',
+              locale: 'en_PK',
+              decimalDigits: 0,
+            ).format(amount),
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: isNegative ? AppTheme.errorColor : AppTheme.accentColor,
+                  fontWeight: FontWeight.bold,
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+}

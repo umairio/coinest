@@ -36,7 +36,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
   final _amountController = TextEditingController();
 
   late TransactionType _selectedType;
-  late String _selectedCategory;
+  String? _selectedCategory;
   late DateTime _selectedDate;
 
   bool get _isEditing => widget.existingTransaction != null;
@@ -56,7 +56,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     super.initState();
     final existing = widget.existingTransaction;
     _selectedType = existing?.type ?? TransactionType.expense;
-    _selectedCategory = existing?.category ?? Categories.expense.first;
+    _selectedCategory = existing?.category;
     _selectedDate = existing?.date ?? DateTime.now();
     if (existing != null) {
       _amountController.text = existing.amount.toString();
@@ -180,7 +180,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     if (_isEditing) {
       final updated = widget.existingTransaction!.copyWith(
         type: _selectedType,
-        category: _selectedCategory,
+        category: _selectedCategory!,
         amount: amount,
         date: _selectedDate,
         description: description,
@@ -195,7 +195,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
 
     provider.addTransaction(
       type: _selectedType,
-      category: _selectedCategory,
+      category: _selectedCategory!,
       amount: amount,
       date: _selectedDate,
       description: description,
@@ -218,7 +218,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     _amountController.clear();
     setState(() {
       _selectedDate = DateTime.now();
-      _selectedCategory = _categories[0];
+      _selectedCategory = null;
     });
   }
 
@@ -250,208 +250,203 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     Navigator.of(context).pop(TransactionEditResult(transactionId: id, updated: null));
   }
 
+  void _selectType(TransactionType type) {
+    if (type == _selectedType) return;
+    setState(() {
+      _selectedType = type;
+      _selectedCategory = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final form = SingleChildScrollView(
-      padding: EdgeInsets.all(Responsive.padding(context)),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Card(
-              child: Padding(
-                padding: EdgeInsets.all(Responsive.padding(context)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _isEditing ? 'Edit Transaction' : 'Add Transaction',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    SizedBox(height: Responsive.spacing(context)),
-                    SegmentedButton<TransactionType>(
-                      segments: const [
-                        ButtonSegment(
-                          value: TransactionType.expense,
-                          label: Text('Expense'),
-                          icon: Icon(Icons.arrow_upward),
+    // Extra headroom above the first field so the form doesn't start flush
+    // against the app bar - the topmost controls are otherwise a stretch to
+    // reach one-handed.
+    final topPadding = Responsive.spacing2(context) + Responsive.spacing(context);
+    final pad = Responsive.padding(context);
+
+    final body = Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(pad, topPadding, pad, pad),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'What would you like to add?',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  SizedBox(height: Responsive.spacing(context)),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _TypeChoiceButton(
+                          label: 'Expense',
+                          icon: Icons.arrow_upward,
+                          color: AppTheme.errorColor,
+                          selected: _selectedType == TransactionType.expense,
+                          onTap: () => _selectType(TransactionType.expense),
                         ),
-                        ButtonSegment(
-                          value: TransactionType.income,
-                          label: Text('Income'),
-                          icon: Icon(Icons.arrow_downward),
-                        ),
-                      ],
-                      selected: {_selectedType},
-                      onSelectionChanged: (selection) {
-                        setState(() {
-                          _selectedType = selection.first;
-                          _selectedCategory = _categories.first;
-                        });
-                      },
-                    ),
-                    SizedBox(height: Responsive.spacing(context)),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: DropdownButtonFormField<String>(
-                            initialValue: _selectedCategory,
-                            decoration: InputDecoration(
-                              labelText: 'Category',
-                              labelStyle:
-                                  const TextStyle(color: AppTheme.textColor),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            dropdownColor: AppTheme.secondaryColor,
-                            items: _categories.map((String category) {
-                              return DropdownMenuItem<String>(
-                                value: category,
-                                child: Text(
-                                  category,
-                                  style: const TextStyle(
-                                      color: AppTheme.textColor),
-                                ),
-                              );
-                            }).toList(),
-                            onChanged: (String? newValue) {
-                              setState(() {
-                                _selectedCategory = newValue!;
-                              });
-                            },
-                          ),
-                        ),
-                        SizedBox(width: Responsive.smallSpacing(context)),
-                        IconButton(
-                          onPressed: _showAddCategoryDialog,
-                          icon: const Icon(Icons.add_circle_outline),
+                      ),
+                      SizedBox(width: Responsive.smallSpacing(context)),
+                      Expanded(
+                        child: _TypeChoiceButton(
+                          label: 'Income',
+                          icon: Icons.arrow_downward,
                           color: AppTheme.accentColor,
-                          tooltip: 'Add New Category',
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: Responsive.spacing(context)),
-                    TextFormField(
-                      controller: _amountController,
-                      decoration: InputDecoration(
-                        labelText: 'Amount',
-                        labelStyle: const TextStyle(color: AppTheme.textColor),
-                        prefixText: 'Rs. ',
-                        prefixStyle: const TextStyle(color: AppTheme.textColor),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(
-                              color: AppTheme.textColor.withValues(alpha: 0.5)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide:
-                              const BorderSide(color: AppTheme.accentColor),
+                          selected: _selectedType == TransactionType.income,
+                          onTap: () => _selectType(TransactionType.income),
                         ),
                       ),
-                      style: const TextStyle(color: AppTheme.textColor),
-                      keyboardType: TextInputType.number,
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Please enter an amount';
-                        }
-                        if (double.tryParse(value) == null) {
-                          return 'Please enter a valid number';
-                        }
-                        return null;
-                      },
-                    ),
-                    SizedBox(height: Responsive.spacing(context)),
-                    TextFormField(
-                      controller: _descriptionController,
+                    ],
+                  ),
+                  SizedBox(height: Responsive.spacing2(context)),
+                  InkWell(
+                    onTap: () => _selectDate(context),
+                    child: InputDecorator(
                       decoration: InputDecoration(
-                        labelText: 'Description',
+                        labelText: 'Date',
                         labelStyle: const TextStyle(color: AppTheme.textColor),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(
-                              color: AppTheme.textColor.withValues(alpha: 0.5)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide:
-                              const BorderSide(color: AppTheme.accentColor),
-                        ),
                       ),
-                      style: const TextStyle(color: AppTheme.textColor),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Please enter a description';
-                        }
-                        return null;
-                      },
-                    ),
-                    SizedBox(height: Responsive.spacing(context)),
-                    InkWell(
-                      onTap: () => _selectDate(context),
-                      child: InputDecorator(
-                        decoration: InputDecoration(
-                          labelText: 'Date',
-                          labelStyle:
-                              const TextStyle(color: AppTheme.textColor),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}',
+                            style: const TextStyle(color: AppTheme.textColor),
                           ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}',
-                              style: const TextStyle(color: AppTheme.textColor),
+                          const Icon(
+                            Icons.calendar_today,
+                            color: AppTheme.accentColor,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: Responsive.spacing(context)),
+                  TextFormField(
+                    controller: _amountController,
+                    decoration: InputDecoration(
+                      labelText: 'Amount',
+                      labelStyle: const TextStyle(color: AppTheme.textColor),
+                      prefixText: 'Rs. ',
+                      prefixStyle: const TextStyle(color: AppTheme.textColor),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                            color: AppTheme.textColor.withValues(alpha: 0.5)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide:
+                            const BorderSide(color: AppTheme.accentColor),
+                      ),
+                    ),
+                    style: const TextStyle(color: AppTheme.textColor),
+                    keyboardType: TextInputType.number,
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Please enter an amount';
+                      }
+                      if (double.tryParse(value) == null) {
+                        return 'Please enter a valid number';
+                      }
+                      return null;
+                    },
+                  ),
+                  SizedBox(height: Responsive.spacing(context)),
+                  TextFormField(
+                    controller: _descriptionController,
+                    decoration: InputDecoration(
+                      labelText: 'Description (optional)',
+                      labelStyle: const TextStyle(color: AppTheme.textColor),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                            color: AppTheme.textColor.withValues(alpha: 0.5)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide:
+                            const BorderSide(color: AppTheme.accentColor),
+                      ),
+                    ),
+                    style: const TextStyle(color: AppTheme.textColor),
+                  ),
+                  SizedBox(height: Responsive.spacing(context)),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          initialValue: _selectedCategory,
+                          hint: const Text(
+                            'Select category',
+                            style: TextStyle(color: AppTheme.textColor),
+                          ),
+                          decoration: InputDecoration(
+                            labelText: 'Category',
+                            labelStyle:
+                                const TextStyle(color: AppTheme.textColor),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                            const Icon(
-                              Icons.calendar_today,
-                              color: AppTheme.accentColor,
-                            ),
-                          ],
+                          ),
+                          dropdownColor: AppTheme.secondaryColor,
+                          items: _categories.map((String category) {
+                            return DropdownMenuItem<String>(
+                              value: category,
+                              child: Text(
+                                category,
+                                style:
+                                    const TextStyle(color: AppTheme.textColor),
+                              ),
+                            );
+                          }).toList(),
+                          onChanged: (String? newValue) {
+                            setState(() {
+                              _selectedCategory = newValue;
+                            });
+                          },
+                          validator: (value) {
+                            if (value == null) {
+                              return 'Please select a category';
+                            }
+                            return null;
+                          },
                         ),
                       ),
-                    ),
-                    SizedBox(height: Responsive.spacing(context) * 1.5),
-                    SizedBox(
-                      height: Responsive.buttonHeight(context),
-                      child: ElevatedButton(
-                        onPressed: _submitForm,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.accentColor,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: Text(
-                          _isEditing ? 'Save Changes' : 'Add ${_selectedType.label}',
-                          style: TextStyle(
-                            fontSize: Responsive.body(context),
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                      SizedBox(width: Responsive.smallSpacing(context)),
+                      IconButton(
+                        onPressed: _showAddCategoryDialog,
+                        icon: const Icon(Icons.add_circle_outline),
+                        color: AppTheme.accentColor,
+                        tooltip: 'Add New Category',
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
-      ),
+        _buildSubmitBar(context),
+      ],
     );
 
-    if (!_isEditing) return form;
+    if (!_isEditing) return body;
 
     return Scaffold(
       appBar: AppBar(
@@ -464,7 +459,96 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
           ),
         ],
       ),
-      body: form,
+      body: body,
+    );
+  }
+
+  /// Fixed to the bottom of the screen (not the end of the scroll content)
+  /// so the primary action is always within thumb reach.
+  Widget _buildSubmitBar(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        Responsive.padding(context),
+        Responsive.smallSpacing(context),
+        Responsive.padding(context),
+        Responsive.smallSpacing(context) + MediaQuery.of(context).padding.bottom,
+      ),
+      decoration: const BoxDecoration(
+        color: AppTheme.secondaryColor,
+        boxShadow: [
+          BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, -2)),
+        ],
+      ),
+      child: SizedBox(
+        width: double.infinity,
+        height: Responsive.buttonHeight(context),
+        child: ElevatedButton(
+          onPressed: _submitForm,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppTheme.accentColor,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          child: Text(
+            _isEditing ? 'Save Changes' : 'Add ${_selectedType.label}',
+            style: TextStyle(
+              fontSize: Responsive.body(context),
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TypeChoiceButton extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _TypeChoiceButton({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        height: Responsive.buttonHeight(context) * 1.2,
+        decoration: BoxDecoration(
+          color: selected ? color.withValues(alpha: 0.15) : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? color : AppTheme.textColor.withValues(alpha: 0.4),
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: selected ? color : AppTheme.textColor),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: TextStyle(
+                color: selected ? color : AppTheme.textColor,
+                fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

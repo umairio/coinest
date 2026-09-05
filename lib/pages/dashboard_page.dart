@@ -3,9 +3,10 @@ import 'package:provider/provider.dart';
 import '../providers/finance_provider.dart';
 import '../utils/responsive.dart';
 import 'widgets/summary_card.dart';
+import 'widgets/wallets_card.dart';
+import 'widgets/net_worth_row.dart';
 import 'widgets/pie_chart_card.dart';
 import 'widgets/bar_chart_card.dart';
-import 'widgets/line_chart_card.dart';
 import 'widgets/analytics_card.dart';
 import 'widgets/search_bar_widget.dart';
 import 'widgets/recent_transactions_list.dart';
@@ -50,6 +51,8 @@ class _DashboardPageState extends State<DashboardPage> {
             children: [
               SummaryCard(provider: financeProvider),
               SizedBox(height: Responsive.spacing(context)),
+              const WalletsCard(),
+              SizedBox(height: Responsive.spacing(context)),
               PieChartCard(
                 categoryTotals: financeProvider.categoryTotalsThisMonth,
                 emptyState: const EmptyStateCard(
@@ -57,8 +60,6 @@ class _DashboardPageState extends State<DashboardPage> {
               ),
               SizedBox(height: Responsive.spacing(context)),
               BarChartCard(provider: financeProvider),
-              SizedBox(height: Responsive.spacing(context)),
-              LineChartCard(provider: financeProvider),
               SizedBox(height: Responsive.spacing(context)),
               AnalyticsCard(provider: financeProvider),
               SizedBox(height: Responsive.spacing(context)),
@@ -75,6 +76,8 @@ class _DashboardPageState extends State<DashboardPage> {
                 transactions: filteredTransactions,
                 emptyState: const EmptyStateCard(message: 'No transactions found'),
               ),
+              SizedBox(height: Responsive.spacing(context)),
+              NetWorthRow(amount: financeProvider.totalNetWorth),
             ],
           ),
         );
