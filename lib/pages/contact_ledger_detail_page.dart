@@ -80,9 +80,31 @@ class ContactLedgerDetailPage extends StatelessWidget {
                         itemCount: transactions.length,
                         itemBuilder: (context, index) {
                           final tx = transactions[index];
-                          return TransactionTile(
-                            transaction: tx,
-                            onTap: () => _editTransaction(context, tx),
+                          return Stack(
+                            children: [
+                              TransactionTile(
+                                transaction: tx,
+                                onTap: () => _editTransaction(context, tx),
+                              ),
+                              if (!tx.countsAsCash)
+                                Positioned(
+                                  top: 8,
+                                  right: 8,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.textColor.withValues(alpha: 0.15),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Text(
+                                      'Ledger only',
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           );
                         },
                       ),

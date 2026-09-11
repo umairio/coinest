@@ -33,7 +33,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 4,
+      version: 5,
       onCreate: _createDB,
       onUpgrade: _onUpgrade,
     );
@@ -75,7 +75,8 @@ class DatabaseHelper {
         amount REAL NOT NULL,
         date TEXT NOT NULL,
         description TEXT NOT NULL DEFAULT '',
-        contact TEXT
+        contact TEXT,
+        counts_as_cash INTEGER NOT NULL DEFAULT 1
       )
     ''');
     await db.execute(
@@ -103,6 +104,11 @@ class DatabaseHelper {
     }
     if (oldVersion < 4) {
       await db.execute('ALTER TABLE transactions ADD COLUMN contact TEXT');
+    }
+    if (oldVersion < 5) {
+      await db.execute(
+        'ALTER TABLE transactions ADD COLUMN counts_as_cash INTEGER NOT NULL DEFAULT 1',
+      );
     }
   }
 

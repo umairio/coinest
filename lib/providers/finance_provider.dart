@@ -88,6 +88,7 @@ class FinanceProvider with ChangeNotifier {
     required DateTime date,
     required String description,
     String? contact,
+    bool countsAsCash = true,
   }) async {
     final tx = TransactionRecord(
       id: const Uuid().v4(),
@@ -97,6 +98,7 @@ class FinanceProvider with ChangeNotifier {
       date: date,
       description: description,
       contact: contact,
+      countsAsCash: countsAsCash,
     );
     await _dbHelper.insertTransaction(tx);
     await _loadAll();
@@ -127,16 +129,24 @@ class FinanceProvider with ChangeNotifier {
 
   // ---- Raw access ----
 
-  List<TransactionRecord> get allTransactions => List.unmodifiable(_all);
+  /// Transactions that actually moved cash - excludes ledger entries marked
+  /// `countsAsCash = false` (e.g. a debt settled by unevenly splitting a
+  /// bill, never touching a wallet). This is the basis for every
+  /// cash-affecting view: History, Reports, Dashboard, Net Worth. The
+  /// Ledger tab intentionally reads [_all] directly instead, since debt
+  /// standing is real whether or not cash moved for it.
+  List<TransactionRecord> get _cash => _all.where((t) => t.countsAsCash).toList();
+
+  List<TransactionRecord> get allTransactions => List.unmodifiable(_cash);
 
   /// All-time net (all income ever recorded minus all expenses ever recorded).
   /// This is the basis for the computed "Cash in Hand" wallet: total money
   /// minus whatever's sitting in the other named wallets.
   double get totalNetWorth =>
-      _sum(_all.where((t) => t.isIncome)) - _sum(_all.where((t) => t.isExpense));
+      _sum(_cash.where((t) => t.isIncome)) - _sum(_cash.where((t) => t.isExpense));
 
   List<TransactionRecord> forRange(DateTimeRange range) {
-    return _all
+    return _cash
         .where((t) => !t.date.isBefore(range.start) && !t.date.isAfter(range.end))
         .toList();
   }
@@ -147,13 +157,14 @@ class FinanceProvider with ChangeNotifier {
     return DateTimeRange(start: start, end: end);
   }
 
-  /// The full span of recorded data, or today (zero-width) if there's none.
+  /// The full span of recorded cash-affecting data, or today (zero-width)
+  /// if there's none.
   DateTimeRange get allTimeRange {
-    if (_all.isEmpty) {
+    if (_cash.isEmpty) {
       final now = DateTime.now();
       return DateTimeRange(start: now, end: now);
     }
-    final dates = _all.map((t) => t.date);
+    final dates = _cash.map((t) => t.date);
     return DateTimeRange(
       start: dates.reduce((a, b) => a.isBefore(b) ? a : b),
       end: dates.reduce((a, b) => a.isAfter(b) ? a : b),
@@ -278,9 +289,9 @@ class FinanceProvider with ChangeNotifier {
   /// Real per-month history (replaces the old version, which reused a single
   /// flat manually-entered income figure for every month).
   List<PeriodSummary> getMonthlyHistory() {
-    if (_all.isEmpty) return [];
+    if (_cash.isEmpty) return [];
     final Map<String, DateTimeRange> ranges = {};
-    for (final t in _all) {
+    for (final t in _cash) {
       final key = DateFormat('yyyy-MM').format(t.date);
       ranges.putIfAbsent(key, () => monthRange(DateTime(t.date.year, t.date.month, 1)));
     }

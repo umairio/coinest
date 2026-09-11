@@ -12,6 +12,13 @@ class TransactionRecord {
   final String description;
   final String? contact;
 
+  /// Whether this entry actually moved real cash (affects Cash in Hand,
+  /// History, Reports, Dashboard budgets). A ledger debt entry can be
+  /// settled without cash changing hands (e.g. unevenly splitting a
+  /// restaurant bill) - such entries stay visible in the Ledger tab but
+  /// are excluded everywhere else.
+  final bool countsAsCash;
+
   TransactionRecord({
     required this.id,
     required this.type,
@@ -20,6 +27,7 @@ class TransactionRecord {
     required this.date,
     required this.description,
     this.contact,
+    this.countsAsCash = true,
   });
 
   bool get isIncome => type == TransactionType.income;
@@ -41,6 +49,7 @@ class TransactionRecord {
       'date': date.toIso8601String(),
       'description': description,
       'contact': contact,
+      'counts_as_cash': countsAsCash ? 1 : 0,
     };
   }
 
@@ -53,6 +62,7 @@ class TransactionRecord {
       date: DateTime.parse(map['date'] as String),
       description: map['description'] as String? ?? '',
       contact: map['contact'] as String?,
+      countsAsCash: (map['counts_as_cash'] as int? ?? 1) == 1,
     );
   }
 
@@ -64,6 +74,7 @@ class TransactionRecord {
     DateTime? date,
     String? description,
     String? contact,
+    bool? countsAsCash,
   }) {
     return TransactionRecord(
       id: id ?? this.id,
@@ -73,6 +84,7 @@ class TransactionRecord {
       date: date ?? this.date,
       description: description ?? this.description,
       contact: contact ?? this.contact,
+      countsAsCash: countsAsCash ?? this.countsAsCash,
     );
   }
 }

@@ -39,6 +39,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
   late TransactionType _selectedType;
   String? _selectedCategory;
   late DateTime _selectedDate;
+  bool _countsAsCash = true;
 
   bool get _isEditing => widget.existingTransaction != null;
 
@@ -66,6 +67,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
       _amountController.text = existing.amount.toString();
       _descriptionController.text = existing.description;
       _contactController.text = existing.contact ?? '';
+      _countsAsCash = existing.countsAsCash;
     }
     _loadCustomCategories();
   }
@@ -185,6 +187,9 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     final contact = _isDebtCategory && _contactController.text.trim().isNotEmpty
         ? _contactController.text.trim()
         : null;
+    // Only debt categories carry meaning for this flag; anything else is
+    // always a real cash movement.
+    final countsAsCash = _isDebtCategory ? _countsAsCash : true;
 
     if (_isEditing) {
       // Built directly (not via copyWith) so a non-debt category explicitly
@@ -198,6 +203,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
         date: _selectedDate,
         description: description,
         contact: contact,
+        countsAsCash: countsAsCash,
       );
       await provider.updateTransaction(updated);
       if (!mounted) return;
@@ -214,6 +220,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
       date: _selectedDate,
       description: description,
       contact: contact,
+      countsAsCash: countsAsCash,
     );
 
     FocusScope.of(context).unfocus();
@@ -490,6 +497,22 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                           },
                         );
                       },
+                    ),
+                    CheckboxListTile(
+                      value: _countsAsCash,
+                      onChanged: (value) => setState(() => _countsAsCash = value ?? true),
+                      title: const Text(
+                        'Counts as real cash',
+                        style: TextStyle(color: AppTheme.textColor),
+                      ),
+                      subtitle: const Text(
+                        'Off if settled without money moving (e.g. an uneven bill '
+                        'split) - stays in the Ledger, but won\'t affect Cash in Hand, '
+                        'History or Reports.',
+                      ),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: EdgeInsets.zero,
+                      activeColor: AppTheme.accentColor,
                     ),
                   ],
                 ],

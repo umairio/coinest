@@ -68,6 +68,7 @@ class _AddLedgerEntryPageState extends State<AddLedgerEntryPage> {
 
   _LedgerDirection _direction = _LedgerDirection.gave;
   DateTime _selectedDate = DateTime.now();
+  bool _countsAsCash = true;
 
   @override
   void initState() {
@@ -118,6 +119,7 @@ class _AddLedgerEntryPageState extends State<AddLedgerEntryPage> {
       date: _selectedDate,
       description: _noteController.text,
       contact: _contactController.text.trim(),
+      countsAsCash: _countsAsCash,
     );
 
     if (!mounted) return;
@@ -225,6 +227,20 @@ class _AddLedgerEntryPageState extends State<AddLedgerEntryPage> {
                   labelText: 'Note (optional)',
                   border: OutlineInputBorder(),
                 ),
+              ),
+              SizedBox(height: Responsive.spacing(context)),
+              CheckboxListTile(
+                value: _countsAsCash,
+                onChanged: (value) => setState(() => _countsAsCash = value ?? true),
+                title: const Text('Counts as real cash'),
+                subtitle: const Text(
+                  'Turn off if this was settled without money actually moving '
+                  '(e.g. an uneven bill split) - it still tracks in the ledger, '
+                  'but won\'t affect Cash in Hand, History or Reports.',
+                ),
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                activeColor: AppTheme.accentColor,
               ),
               SizedBox(height: Responsive.spacing2(context)),
               SizedBox(
