@@ -10,6 +10,7 @@ class TransactionRecord {
   final double amount;
   final DateTime date;
   final String description;
+  final String? contact;
 
   TransactionRecord({
     required this.id,
@@ -18,6 +19,7 @@ class TransactionRecord {
     required this.amount,
     required this.date,
     required this.description,
+    this.contact,
   });
 
   bool get isIncome => type == TransactionType.income;
@@ -38,6 +40,7 @@ class TransactionRecord {
       'amount': amount,
       'date': date.toIso8601String(),
       'description': description,
+      'contact': contact,
     };
   }
 
@@ -49,6 +52,7 @@ class TransactionRecord {
       amount: (map['amount'] as num).toDouble(),
       date: DateTime.parse(map['date'] as String),
       description: map['description'] as String? ?? '',
+      contact: map['contact'] as String?,
     );
   }
 
@@ -59,6 +63,7 @@ class TransactionRecord {
     double? amount,
     DateTime? date,
     String? description,
+    String? contact,
   }) {
     return TransactionRecord(
       id: id ?? this.id,
@@ -67,6 +72,7 @@ class TransactionRecord {
       amount: amount ?? this.amount,
       date: date ?? this.date,
       description: description ?? this.description,
+      contact: contact ?? this.contact,
     );
   }
 }

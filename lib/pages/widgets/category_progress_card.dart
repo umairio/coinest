@@ -1,0 +1,111 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../../utils/responsive.dart';
+import '../../utils/theme.dart';
+
+class CategoryProgressRow {
+  final String category;
+  final double amount;
+  final double ratio;
+  final Color color;
+  final VoidCallback? onEdit;
+
+  const CategoryProgressRow({
+    required this.category,
+    required this.amount,
+    required this.ratio,
+    required this.color,
+    this.onEdit,
+  });
+}
+
+class CategoryProgressCard extends StatelessWidget {
+  final String title;
+  final List<CategoryProgressRow> rows;
+  final String emptyMessage;
+
+  const CategoryProgressCard({
+    super.key,
+    required this.title,
+    required this.rows,
+    required this.emptyMessage,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (rows.isEmpty) {
+      return Center(
+        child: Text(
+          emptyMessage,
+          style: Theme.of(context).textTheme.bodyLarge,
+        ),
+      );
+    }
+
+    return Card(
+      child: Padding(
+        padding: EdgeInsets.all(Responsive.padding(context)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            SizedBox(height: Responsive.spacing(context)),
+            ...rows.map((row) => Padding(
+              padding: EdgeInsets.only(bottom: Responsive.spacing(context)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        row.category,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      Row(
+                        children: [
+                          Text(
+                            NumberFormat.currency(
+                              symbol: 'Rs. ',
+                              locale: 'en_PK',
+                              decimalDigits: 0,
+                            ).format(row.amount),
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: row.color,
+                                ),
+                          ),
+                          if (row.onEdit != null) ...[
+                            SizedBox(width: Responsive.smallSpacing(context)),
+                            InkWell(
+                              onTap: row.onEdit,
+                              child: const Icon(
+                                Icons.edit,
+                                size: 16,
+                                color: AppTheme.accentColor,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: Responsive.smallSpacing(context) / 2),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: row.ratio.clamp(0, 1),
+                      backgroundColor: row.color.withValues(alpha: 0.2),
+                      valueColor: AlwaysStoppedAnimation(row.color),
+                      minHeight: 6,
+                    ),
+                  ),
+                ],
+              ),
+            )),
+          ],
+        ),
+      ),
+    );
+  }
+}

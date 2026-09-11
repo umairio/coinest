@@ -34,12 +34,16 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
   final _formKey = GlobalKey<FormState>();
   final _descriptionController = TextEditingController();
   final _amountController = TextEditingController();
+  final _contactController = TextEditingController();
 
   late TransactionType _selectedType;
   String? _selectedCategory;
   late DateTime _selectedDate;
 
   bool get _isEditing => widget.existingTransaction != null;
+
+  bool get _isDebtCategory =>
+      _selectedCategory != null && FinanceProvider.debtCategories.contains(_selectedCategory);
 
   List<String> _expenseCategories = List.of(Categories.expense);
   List<String> _incomeCategories = List.of(Categories.income);
@@ -61,6 +65,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     if (existing != null) {
       _amountController.text = existing.amount.toString();
       _descriptionController.text = existing.description;
+      _contactController.text = existing.contact ?? '';
     }
     _loadCustomCategories();
   }
@@ -143,6 +148,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
   void dispose() {
     _descriptionController.dispose();
     _amountController.dispose();
+    _contactController.dispose();
     super.dispose();
   }
 
@@ -176,14 +182,22 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     final provider = Provider.of<FinanceProvider>(context, listen: false);
     final amount = double.parse(_amountController.text);
     final description = _descriptionController.text;
+    final contact = _isDebtCategory && _contactController.text.trim().isNotEmpty
+        ? _contactController.text.trim()
+        : null;
 
     if (_isEditing) {
-      final updated = widget.existingTransaction!.copyWith(
+      // Built directly (not via copyWith) so a non-debt category explicitly
+      // clears any stale contact rather than copyWith's null-coalescing
+      // silently preserving the old value.
+      final updated = TransactionRecord(
+        id: widget.existingTransaction!.id,
         type: _selectedType,
         category: _selectedCategory!,
         amount: amount,
         date: _selectedDate,
         description: description,
+        contact: contact,
       );
       await provider.updateTransaction(updated);
       if (!mounted) return;
@@ -199,6 +213,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
       amount: amount,
       date: _selectedDate,
       description: description,
+      contact: contact,
     );
 
     FocusScope.of(context).unfocus();
@@ -216,6 +231,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
 
     _descriptionController.clear();
     _amountController.clear();
+    _contactController.clear();
     setState(() {
       _selectedDate = DateTime.now();
       _selectedCategory = null;
@@ -437,6 +453,45 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                       ),
                     ],
                   ),
+                  if (_isDebtCategory) ...[
+                    SizedBox(height: Responsive.spacing(context)),
+                    Autocomplete<String>(
+                      initialValue: TextEditingValue(text: _contactController.text),
+                      optionsBuilder: (textEditingValue) {
+                        final provider =
+                            Provider.of<FinanceProvider>(context, listen: false);
+                        if (textEditingValue.text.isEmpty) {
+                          return provider.ledgerContacts;
+                        }
+                        return provider.ledgerContacts.where((c) => c
+                            .toLowerCase()
+                            .contains(textEditingValue.text.toLowerCase()));
+                      },
+                      onSelected: (selection) => _contactController.text = selection,
+                      fieldViewBuilder: (context, controller, focusNode, onSubmit) {
+                        controller.text = _contactController.text;
+                        return TextFormField(
+                          controller: controller,
+                          focusNode: focusNode,
+                          decoration: InputDecoration(
+                            labelText: 'Contact',
+                            labelStyle: const TextStyle(color: AppTheme.textColor),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          style: const TextStyle(color: AppTheme.textColor),
+                          onChanged: (value) => _contactController.text = value,
+                          validator: (value) {
+                            if (_isDebtCategory && (value == null || value.trim().isEmpty)) {
+                              return 'Please enter a contact name';
+                            }
+                            return null;
+                          },
+                        );
+                      },
+                    ),
+                  ],
                 ],
               ),
             ),

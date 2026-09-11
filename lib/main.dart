@@ -5,9 +5,9 @@ import 'providers/finance_provider.dart';
 import 'providers/wallet_provider.dart';
 import 'pages/dashboard_page.dart';
 import 'pages/add_transaction_page.dart';
-import 'pages/settings_page.dart';
 import 'pages/history_page.dart';
 import 'pages/reports_page.dart';
+import 'pages/ledger_page.dart';
 import 'utils/theme.dart';
 import 'services/notification_service.dart';
 
@@ -69,7 +69,7 @@ class _HomePageState extends State<HomePage> {
           AddTransactionPage(),
           HistoryPage(),
           ReportsPage(),
-          SettingsPage(),
+          LedgerPage(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -98,8 +98,8 @@ class _HomePageState extends State<HomePage> {
             label: 'Reports',
           ),
           NavigationDestination(
-            icon: Icon(Icons.settings),
-            label: 'Settings',
+            icon: Icon(Icons.receipt_long),
+            label: 'Ledger',
           ),
         ],
       ),

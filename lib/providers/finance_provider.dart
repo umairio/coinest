@@ -6,6 +6,7 @@ import 'dart:convert';
 import '../models/transaction_record.dart';
 import '../models/transaction_type.dart';
 import '../models/period_summary.dart';
+import '../models/ledger_contact_summary.dart';
 import '../services/database_helper.dart';
 
 /// Single source of truth for all income/expense data. SQLite (via
@@ -31,6 +32,7 @@ class FinanceProvider with ChangeNotifier {
   Future<void> _init() async {
     await _migrateLegacyPrefsExpenses();
     await _loadAll();
+    await _loadPlannedAmounts();
     _isLoading = false;
     notifyListeners();
   }
@@ -85,6 +87,7 @@ class FinanceProvider with ChangeNotifier {
     required double amount,
     required DateTime date,
     required String description,
+    String? contact,
   }) async {
     final tx = TransactionRecord(
       id: const Uuid().v4(),
@@ -93,6 +96,7 @@ class FinanceProvider with ChangeNotifier {
       amount: amount,
       date: date,
       description: description,
+      contact: contact,
     );
     await _dbHelper.insertTransaction(tx);
     await _loadAll();
@@ -173,6 +177,8 @@ class FinanceProvider with ChangeNotifier {
   double get netSavingsThisMonth => totalIncomeThisMonth - totalExpensesThisMonth;
 
   Map<String, double> get categoryTotalsThisMonth => _categoryTotals(currentMonthExpenses);
+
+  Map<String, double> get incomeCategoryTotalsThisMonth => _categoryTotals(currentMonthIncome);
 
   List<TransactionRecord> getTransactionsForMonth(DateTime month) => forRange(monthRange(month));
 
@@ -284,4 +290,102 @@ class FinanceProvider with ChangeNotifier {
     summaries.sort((a, b) => b.range.start.compareTo(a.range.start));
     return summaries;
   }
+
+  // ---- Planned/budget amounts (Dashboard only) ----
+
+  static const _budgetExpenseKey = 'budget_expense_categories';
+  static const _budgetIncomeKey = 'budget_income_categories';
+  Map<String, double> _plannedExpense = {};
+  Map<String, double> _plannedIncome = {};
+
+  Future<void> _loadPlannedAmounts() async {
+    _plannedExpense = _decodeBudgetMap(_prefs.getString(_budgetExpenseKey));
+    _plannedIncome = _decodeBudgetMap(_prefs.getString(_budgetIncomeKey));
+  }
+
+  Map<String, double> _decodeBudgetMap(String? raw) {
+    if (raw == null) return {};
+    try {
+      final decoded = json.decode(raw) as Map<String, dynamic>;
+      return decoded.map((k, v) => MapEntry(k, (v as num).toDouble()));
+    } catch (_) {
+      return {};
+    }
+  }
+
+  double plannedAmountFor(TransactionType type, String category) =>
+      (type == TransactionType.expense ? _plannedExpense : _plannedIncome)[category] ?? 0;
+
+  Future<void> setPlannedAmount(TransactionType type, String category, double amount) async {
+    final map = type == TransactionType.expense ? _plannedExpense : _plannedIncome;
+    map[category] = amount;
+    await _prefs.setString(
+      type == TransactionType.expense ? _budgetExpenseKey : _budgetIncomeKey,
+      json.encode(map),
+    );
+    notifyListeners();
+  }
+
+  // ---- Ledger (per-contact debt tracking) ----
+
+  /// Categories that represent a debt moving between the user and a contact.
+  /// Sign convention below is keyed off the category name itself, not the
+  /// stored [TransactionRecord.type], so it's unaffected by any historically
+  /// mis-typed rows (e.g. 'Debt Paid' used to live under income).
+  static const List<String> debtCategories = [
+    'Debt Given',
+    'Debt back',
+    'Debt taken',
+    'Debt Paid',
+  ];
+
+  List<TransactionRecord> get ledgerTransactions => _all
+      .where((t) =>
+          debtCategories.contains(t.category) && (t.contact?.trim().isNotEmpty ?? false))
+      .toList();
+
+  List<String> get ledgerContacts {
+    final names = ledgerTransactions.map((t) => t.contact!.trim()).toSet().toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return names;
+  }
+
+  List<TransactionRecord> transactionsForContact(String contact) {
+    final normalized = contact.trim().toLowerCase();
+    final txs = ledgerTransactions
+        .where((t) => t.contact!.trim().toLowerCase() == normalized)
+        .toList();
+    txs.sort((a, b) => b.date.compareTo(a.date));
+    return txs;
+  }
+
+  /// Positive = contact owes the user; negative = the user owes the contact.
+  double netReceivableForContact(String contact) {
+    var total = 0.0;
+    for (final t in transactionsForContact(contact)) {
+      switch (t.category) {
+        case 'Debt Given':
+          total += t.amount;
+          break;
+        case 'Debt back':
+          total -= t.amount;
+          break;
+        case 'Debt taken':
+          total -= t.amount;
+          break;
+        case 'Debt Paid':
+          total += t.amount;
+          break;
+      }
+    }
+    return total;
+  }
+
+  List<LedgerContactSummary> get ledgerSummaries => ledgerContacts
+      .map((c) => LedgerContactSummary(
+            contact: c,
+            netReceivable: netReceivableForContact(c),
+            transactions: transactionsForContact(c),
+          ))
+      .toList();
 }

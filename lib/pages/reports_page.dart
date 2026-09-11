@@ -2,13 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
-import '../models/period_summary.dart';
 import '../providers/finance_provider.dart';
 import '../utils/responsive.dart';
-import 'widgets/category_breakdown_card.dart';
-import 'widgets/comparison_card.dart';
+import '../utils/theme.dart';
+import 'widgets/category_progress_card.dart';
 import 'widgets/period_summary_card.dart';
-import 'widgets/trend_chart_card.dart';
 
 enum ReportPeriod { monthly, quarterly, yearly, allTime, custom }
 
@@ -70,84 +68,6 @@ class _ReportsPageState extends State<ReportsPage> {
     }
   }
 
-  DateTimeRange? _previousRange(FinanceProvider provider) {
-    switch (_period) {
-      case ReportPeriod.monthly:
-        final prevAnchor = DateTime(_anchorDate.year, _anchorDate.month - 1, 1);
-        return provider.monthRange(prevAnchor);
-      case ReportPeriod.quarterly:
-        final currentQuarterIndex = (_anchorDate.month - 1) ~/ 3;
-        var prevQuarterIndex = currentQuarterIndex - 1;
-        var prevYear = _anchorDate.year;
-        if (prevQuarterIndex < 0) {
-          prevQuarterIndex = 3;
-          prevYear -= 1;
-        }
-        final prevQStartMonth = prevQuarterIndex * 3 + 1;
-        return DateTimeRange(
-          start: DateTime(prevYear, prevQStartMonth, 1),
-          end: DateTime(prevYear, prevQStartMonth + 3, 0, 23, 59, 59),
-        );
-      case ReportPeriod.yearly:
-        return DateTimeRange(
-          start: DateTime(_anchorDate.year - 1, 1, 1),
-          end: DateTime(_anchorDate.year - 1, 12, 31, 23, 59, 59),
-        );
-      case ReportPeriod.allTime:
-        return null;
-      case ReportPeriod.custom:
-        if (_customRange == null) return null;
-        final duration = _customRange!.end.difference(_customRange!.start);
-        final prevEnd = _customRange!.start.subtract(const Duration(seconds: 1));
-        final prevStart = prevEnd.subtract(duration);
-        return DateTimeRange(start: prevStart, end: prevEnd);
-    }
-  }
-
-  /// Mirrors [_currentLabel] but for whatever [_previousRange] returns, so
-  /// the comparison card reads e.g. "vs July 2026" instead of a raw date.
-  String? _previousLabel() {
-    switch (_period) {
-      case ReportPeriod.monthly:
-        final prevAnchor = DateTime(_anchorDate.year, _anchorDate.month - 1, 1);
-        return DateFormat('MMMM yyyy').format(prevAnchor);
-      case ReportPeriod.quarterly:
-        final currentQuarterIndex = (_anchorDate.month - 1) ~/ 3;
-        var prevQuarterIndex = currentQuarterIndex - 1;
-        var prevYear = _anchorDate.year;
-        if (prevQuarterIndex < 0) {
-          prevQuarterIndex = 3;
-          prevYear -= 1;
-        }
-        return 'Q${prevQuarterIndex + 1} $prevYear';
-      case ReportPeriod.yearly:
-        return '${_anchorDate.year - 1}';
-      case ReportPeriod.allTime:
-        return null;
-      case ReportPeriod.custom:
-        if (_customRange == null) return null;
-        final duration = _customRange!.end.difference(_customRange!.start);
-        final prevEnd = _customRange!.start.subtract(const Duration(seconds: 1));
-        final prevStart = prevEnd.subtract(duration);
-        return '${DateFormat('d MMM yyyy').format(prevStart)} - '
-            '${DateFormat('d MMM yyyy').format(prevEnd)}';
-    }
-  }
-
-  TrendGranularity _granularityFor(DateTimeRange range) {
-    switch (_period) {
-      case ReportPeriod.monthly:
-        return TrendGranularity.day;
-      case ReportPeriod.quarterly:
-      case ReportPeriod.yearly:
-        return TrendGranularity.month;
-      case ReportPeriod.allTime:
-      case ReportPeriod.custom:
-        final months =
-            (range.end.year - range.start.year) * 12 + (range.end.month - range.start.month);
-        return months <= 24 ? TrendGranularity.month : TrendGranularity.year;
-    }
-  }
 
   void _step(int direction) {
     setState(() {
@@ -194,12 +114,6 @@ class _ReportsPageState extends State<ReportsPage> {
         final range = _currentRange(provider);
         final label = _currentLabel();
         final summary = provider.summarizeRange(range, label: label);
-        final previousRange = _previousRange(provider);
-        final comparison = previousRange != null
-            ? provider.compareRanges(range, previousRange,
-                currentLabel: label, previousLabel: _previousLabel())
-            : null;
-        final trend = provider.trendForRange(range, _granularityFor(range));
 
         return SingleChildScrollView(
           padding: EdgeInsets.all(Responsive.padding(context)),
@@ -212,16 +126,9 @@ class _ReportsPageState extends State<ReportsPage> {
               SizedBox(height: Responsive.spacing(context)),
               PeriodSummaryCard(summary: summary),
               SizedBox(height: Responsive.spacing(context)),
-              if (comparison != null) ...[
-                ComparisonCard(comparison: comparison),
-                SizedBox(height: Responsive.spacing(context)),
-              ],
-              CategoryBreakdownCard(
-                expenseCategoryTotals: summary.expenseCategoryTotals,
-                incomeCategoryTotals: summary.incomeCategoryTotals,
-              ),
+              _buildExpenseCategoryProgress(context, summary),
               SizedBox(height: Responsive.spacing(context)),
-              TrendChartCard(trend: trend),
+              _buildIncomeCategoryProgress(context, summary),
             ],
           ),
         );
@@ -276,6 +183,58 @@ class _ReportsPageState extends State<ReportsPage> {
             label: const Text('Pick Range'),
           ),
       ],
+    );
+  }
+
+  Widget _buildExpenseCategoryProgress(BuildContext context, dynamic summary) {
+    final categoryTotals = summary.expenseCategoryTotals as Map<String, double>;
+    if (categoryTotals.isEmpty) {
+      return const Center(
+        child: SizedBox(height: 60, child: Center(child: Text('No expenses in this period'))),
+      );
+    }
+
+    final total = summary.expenses as double;
+    final rows = categoryTotals.entries.map((e) {
+      final ratio = total <= 0 ? 0.0 : (e.value / total).clamp(0.0, 1.0);
+      return CategoryProgressRow(
+        category: e.key,
+        amount: e.value,
+        ratio: ratio,
+        color: AppTheme.errorColor,
+      );
+    }).toList();
+
+    return CategoryProgressCard(
+      title: 'Expenses',
+      rows: rows,
+      emptyMessage: 'No expenses in this period',
+    );
+  }
+
+  Widget _buildIncomeCategoryProgress(BuildContext context, dynamic summary) {
+    final categoryTotals = summary.incomeCategoryTotals as Map<String, double>;
+    if (categoryTotals.isEmpty) {
+      return const Center(
+        child: SizedBox(height: 60, child: Center(child: Text('No income in this period'))),
+      );
+    }
+
+    final total = summary.income as double;
+    final rows = categoryTotals.entries.map((e) {
+      final ratio = total <= 0 ? 0.0 : (e.value / total).clamp(0.0, 1.0);
+      return CategoryProgressRow(
+        category: e.key,
+        amount: e.value,
+        ratio: ratio,
+        color: AppTheme.accentColor,
+      );
+    }).toList();
+
+    return CategoryProgressCard(
+      title: 'Income',
+      rows: rows,
+      emptyMessage: 'No income in this period',
     );
   }
 }

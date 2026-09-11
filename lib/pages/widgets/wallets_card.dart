@@ -74,17 +74,16 @@ class _WalletsCardState extends State<WalletsCard> {
                     child: FadeTransition(opacity: animation, child: child),
                   ),
                   child: activeWallet == null
-                      ? Wrap(
+                      ? Row(
                           key: const ValueKey('grid'),
-                          alignment: WrapAlignment.center,
-                          spacing: Responsive.smallSpacing(context) * 2,
-                          runSpacing: Responsive.smallSpacing(context) * 2,
                           children: wallets
-                              .map((w) => _LogoChip(
-                                    key: ValueKey(w.id),
-                                    wallet: w,
-                                    brand: _brandFor(w.name),
-                                    onTap: () => _selectWallet(w.id),
+                              .map((w) => Expanded(
+                                    child: _LogoChip(
+                                      key: ValueKey(w.id),
+                                      wallet: w,
+                                      brand: _brandFor(w.name),
+                                      onTap: () => _selectWallet(w.id),
+                                    ),
                                   ))
                               .toList(),
                         )
@@ -159,26 +158,23 @@ class _LogoChip extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
-      child: SizedBox(
-        width: 72,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircleAvatar(
-              radius: 26,
-              backgroundColor: brand.color,
-              child: Icon(brand.icon, color: Colors.white, size: 26),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              wallet.name,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-          ],
-        ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircleAvatar(
+            radius: 22,
+            backgroundColor: brand.color,
+            child: Icon(brand.icon, color: Colors.white, size: 22),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            wallet.name,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
       ),
     );
   }
