@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../models/monthly_trend_point.dart';
 import '../providers/finance_provider.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
 import 'widgets/category_progress_card.dart';
+import 'widgets/monthly_trend_charts.dart';
 import 'widgets/period_summary_card.dart';
 
 enum ReportPeriod { monthly, quarterly, yearly, allTime, custom }
@@ -114,6 +116,9 @@ class _ReportsPageState extends State<ReportsPage> {
         final range = _currentRange(provider);
         final label = _currentLabel();
         final summary = provider.summarizeRange(range, label: label);
+        final showTrends = _period != ReportPeriod.monthly;
+        final trendPoints =
+            showTrends ? provider.monthlyTrendForRange(range) : const <MonthlyTrendPoint>[];
 
         return SingleChildScrollView(
           padding: EdgeInsets.all(Responsive.padding(context)),
@@ -129,6 +134,12 @@ class _ReportsPageState extends State<ReportsPage> {
               _buildExpenseCategoryProgress(context, summary),
               SizedBox(height: Responsive.spacing(context)),
               _buildIncomeCategoryProgress(context, summary),
+              if (showTrends) ...[
+                SizedBox(height: Responsive.spacing(context)),
+                SavingsTrendCard(points: trendPoints),
+                SizedBox(height: Responsive.spacing(context)),
+                BalanceTrendCard(points: trendPoints),
+              ],
             ],
           ),
         );

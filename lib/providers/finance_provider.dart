@@ -7,6 +7,7 @@ import '../models/transaction_record.dart';
 import '../models/transaction_type.dart';
 import '../models/period_summary.dart';
 import '../models/ledger_contact_summary.dart';
+import '../models/monthly_trend_point.dart';
 import '../services/database_helper.dart';
 
 /// Single source of truth for all income/expense data. SQLite (via
@@ -300,6 +301,32 @@ class FinanceProvider with ChangeNotifier {
         .toList();
     summaries.sort((a, b) => b.range.start.compareTo(a.range.start));
     return summaries;
+  }
+
+  /// Month-by-month net savings and running cumulative balance (all-time
+  /// net worth as of each month's end), for the Quarterly/Yearly/All-Time
+  /// report trend charts. The cumulative balance is always computed from
+  /// the very first recorded month - not rebased to zero at [range]'s
+  /// start - since a balance is a running total, not a per-period figure;
+  /// [range] only decides which months are returned, not how the balance
+  /// is computed.
+  List<MonthlyTrendPoint> monthlyTrendForRange(DateTimeRange range) {
+    final ascending = getMonthlyHistory().reversed.toList();
+    double running = 0;
+    final points = <MonthlyTrendPoint>[];
+    for (final m in ascending) {
+      running += m.netSavings;
+      points.add(MonthlyTrendPoint(
+        month: m.range.start,
+        label: DateFormat('MMM yy').format(m.range.start),
+        netSavings: m.netSavings,
+        cumulativeBalance: running,
+      ));
+    }
+    final rangeStartMonth = DateTime(range.start.year, range.start.month, 1);
+    return points
+        .where((p) => !p.month.isBefore(rangeStartMonth) && !p.month.isAfter(range.end))
+        .toList();
   }
 
   // ---- Planned/budget amounts (Dashboard only) ----
