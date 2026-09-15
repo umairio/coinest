@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../../models/transaction_record.dart';
 import '../../utils/responsive.dart';
 import '../../utils/theme.dart';
 
 /// Displays a list of recent transactions (income and expense) or an empty
-/// state if none.
+/// state if none. Compact rows (category name, not a logo; short date since
+/// these are always within the current month) instead of per-item cards.
 class RecentTransactionsList extends StatelessWidget {
   final List<TransactionRecord> transactions;
   final Widget emptyState;
@@ -27,38 +29,54 @@ class RecentTransactionsList extends StatelessWidget {
               style: Theme.of(context).textTheme.titleLarge,
             ),
           ),
-          ListView.builder(
+          ListView.separated(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: transactions.length,
+            separatorBuilder: (context, index) => const Divider(height: 1),
             itemBuilder: (context, index) {
               final transaction = transactions[index];
               final color = transaction.isIncome ? AppTheme.accentColor : AppTheme.errorColor;
-              return ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: color,
-                  child: Text(
-                    transaction.category[0],
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: Responsive.body(context),
-                    ),
-                  ),
+              return Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: Responsive.padding(context),
+                  vertical: Responsive.smallSpacing(context),
                 ),
-                title: Text(
-                  transaction.description,
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ),
-                subtitle: Text(
-                  transaction.formattedDate,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-                trailing: Text(
-                  transaction.signedFormattedAmount,
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: color,
-                        fontWeight: FontWeight.bold,
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: Responsive.width(context) * 0.12,
+                      child: Text(
+                        DateFormat('d MMM').format(transaction.date),
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
+                    ),
+                    SizedBox(width: Responsive.smallSpacing(context)),
+                    SizedBox(
+                      width: Responsive.width(context) * 0.2,
+                      child: Text(
+                        transaction.category,
+                        style: Theme.of(context).textTheme.bodySmall,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    SizedBox(width: Responsive.smallSpacing(context)),
+                    Expanded(
+                      child: Text(
+                        transaction.description.isEmpty ? '-' : transaction.description,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    SizedBox(width: Responsive.smallSpacing(context)),
+                    Text(
+                      transaction.signedFormattedAmount,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: color,
+                            fontWeight: FontWeight.bold,
+                          ),
+                    ),
+                  ],
                 ),
               );
             },

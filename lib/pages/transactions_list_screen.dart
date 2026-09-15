@@ -59,9 +59,10 @@ class _TransactionsListScreenState extends State<TransactionsListScreen> {
       ),
       body: _transactions.isEmpty
           ? _buildEmptyState(context)
-          : ListView.builder(
-              padding: EdgeInsets.all(Responsive.padding(context)),
+          : ListView.separated(
+              padding: EdgeInsets.symmetric(vertical: Responsive.smallSpacing(context)),
               itemCount: _transactions.length,
+              separatorBuilder: (context, index) => const Divider(height: 1),
               itemBuilder: (context, index) {
                 final transaction = _transactions[index];
                 return TransactionTile(

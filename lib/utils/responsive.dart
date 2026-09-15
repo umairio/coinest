@@ -14,8 +14,8 @@ class Responsive {
   static double h1(BuildContext context) => width(context) * 0.08;
   static double h2(BuildContext context) => width(context) * 0.06;
   static double h3(BuildContext context) => width(context) * 0.04;
-  static double body(BuildContext context) => width(context) * 0.035;
-  static double small(BuildContext context) => width(context) * 0.03;
+  static double body(BuildContext context) => width(context) * 0.025;
+  static double small(BuildContext context) => width(context) * 0.02;
 
   // Component sizes
   static double buttonHeight(BuildContext context) => height(context) * 0.06;

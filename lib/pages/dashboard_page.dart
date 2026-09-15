@@ -8,7 +8,6 @@ import 'settings_page.dart';
 import 'widgets/category_progress_card.dart';
 import 'widgets/summary_card.dart';
 import 'widgets/wallets_card.dart';
-import 'widgets/net_worth_row.dart';
 import 'widgets/search_bar_widget.dart';
 import 'widgets/recent_transactions_list.dart';
 import 'widgets/empty_state_card.dart';
@@ -184,8 +183,6 @@ class _DashboardPageState extends State<DashboardPage> {
                 transactions: filteredTransactions,
                 emptyState: const EmptyStateCard(message: 'No transactions found'),
               ),
-              SizedBox(height: Responsive.spacing(context)),
-              NetWorthRow(amount: financeProvider.totalNetWorth),
             ],
           ),
         );

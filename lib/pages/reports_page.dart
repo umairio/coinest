@@ -8,7 +8,6 @@ import '../utils/responsive.dart';
 import '../utils/theme.dart';
 import 'widgets/category_progress_card.dart';
 import 'widgets/monthly_trend_charts.dart';
-import 'widgets/period_summary_card.dart';
 
 enum ReportPeriod { monthly, quarterly, yearly, allTime, custom }
 
@@ -23,6 +22,7 @@ class _ReportsPageState extends State<ReportsPage> {
   ReportPeriod _period = ReportPeriod.monthly;
   DateTime _anchorDate = DateTime.now();
   DateTimeRange? _customRange;
+  bool _netSavingsHidden = false;
 
   DateTimeRange _quarterRangeFor(DateTime anchor) {
     final qStartMonth = ((anchor.month - 1) ~/ 3) * 3 + 1;
@@ -129,11 +129,11 @@ class _ReportsPageState extends State<ReportsPage> {
               SizedBox(height: Responsive.spacing(context)),
               _buildRangeNavigator(context),
               SizedBox(height: Responsive.spacing(context)),
-              PeriodSummaryCard(summary: summary),
+              _buildIncomeCategoryProgress(context, summary),
               SizedBox(height: Responsive.spacing(context)),
               _buildExpenseCategoryProgress(context, summary),
               SizedBox(height: Responsive.spacing(context)),
-              _buildIncomeCategoryProgress(context, summary),
+              _buildNetSavingsCard(context, summary),
               if (showTrends) ...[
                 SizedBox(height: Responsive.spacing(context)),
                 SavingsTrendCard(points: trendPoints),
@@ -199,12 +199,6 @@ class _ReportsPageState extends State<ReportsPage> {
 
   Widget _buildExpenseCategoryProgress(BuildContext context, dynamic summary) {
     final categoryTotals = summary.expenseCategoryTotals as Map<String, double>;
-    if (categoryTotals.isEmpty) {
-      return const Center(
-        child: SizedBox(height: 60, child: Center(child: Text('No expenses in this period'))),
-      );
-    }
-
     final total = summary.expenses as double;
     final rows = categoryTotals.entries.map((e) {
       final ratio = total <= 0 ? 0.0 : (e.value / total).clamp(0.0, 1.0);
@@ -217,7 +211,10 @@ class _ReportsPageState extends State<ReportsPage> {
     }).toList();
 
     return CategoryProgressCard(
-      title: 'Expenses',
+      title: 'Expense Categories',
+      totalLabel: 'Total Expenses',
+      totalAmount: total,
+      totalColor: AppTheme.errorColor,
       rows: rows,
       emptyMessage: 'No expenses in this period',
     );
@@ -225,12 +222,6 @@ class _ReportsPageState extends State<ReportsPage> {
 
   Widget _buildIncomeCategoryProgress(BuildContext context, dynamic summary) {
     final categoryTotals = summary.incomeCategoryTotals as Map<String, double>;
-    if (categoryTotals.isEmpty) {
-      return const Center(
-        child: SizedBox(height: 60, child: Center(child: Text('No income in this period'))),
-      );
-    }
-
     final total = summary.income as double;
     final rows = categoryTotals.entries.map((e) {
       final ratio = total <= 0 ? 0.0 : (e.value / total).clamp(0.0, 1.0);
@@ -243,9 +234,49 @@ class _ReportsPageState extends State<ReportsPage> {
     }).toList();
 
     return CategoryProgressCard(
-      title: 'Income',
+      title: 'Income Categories',
+      totalLabel: 'Total Income',
+      totalAmount: total,
+      totalColor: AppTheme.accentColor,
       rows: rows,
       emptyMessage: 'No income in this period',
+    );
+  }
+
+  Widget _buildNetSavingsCard(BuildContext context, dynamic summary) {
+    final netSavings = summary.netSavings as double;
+    final color = netSavings >= 0 ? AppTheme.accentColor : AppTheme.errorColor;
+    final currency = NumberFormat.currency(symbol: 'Rs. ', locale: 'en_PK', decimalDigits: 0);
+    return Card(
+      child: Padding(
+        padding: EdgeInsets.all(Responsive.padding(context)),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('Net Savings', style: Theme.of(context).textTheme.titleMedium),
+            Row(
+              children: [
+                Text(
+                  _netSavingsHidden ? currency.format(netSavings) : '*****',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: color,
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+                SizedBox(width: Responsive.smallSpacing(context)),
+                InkWell(
+                  onTap: () => setState(() => _netSavingsHidden = !_netSavingsHidden),
+                  child: Icon(
+                    _netSavingsHidden ? Icons.visibility_off : Icons.visibility,
+                    size: Responsive.iconSize(context) * 0.8,
+                    color: AppTheme.textColor.withValues(alpha: 0.6),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -26,6 +26,12 @@ class _HistoryPageState extends State<HistoryPage> {
   TransactionType? _filter;
   _HistoryView _view = _HistoryView.all;
 
+  /// How many "All" transactions are rendered at once. A long list is
+  /// heavy to build and scroll all in one go, so this pages it and grows
+  /// on "Show More" instead of rendering everything up front.
+  static const int _pageSize = 30;
+  int _visibleCount = _pageSize;
+
   @override
   Widget build(BuildContext context) {
     return Consumer<FinanceProvider>(
@@ -48,8 +54,10 @@ class _HistoryPageState extends State<HistoryPage> {
                           value: _HistoryView.monthly, label: Text('Monthly')),
                     ],
                     selected: {_view},
-                    onSelectionChanged: (selection) =>
-                        setState(() => _view = selection.first),
+                    onSelectionChanged: (selection) => setState(() {
+                      _view = selection.first;
+                      _visibleCount = _pageSize;
+                    }),
                   ),
                   SizedBox(height: Responsive.smallSpacing(context)),
                   _buildFilterChips(context),
@@ -74,10 +82,25 @@ class _HistoryPageState extends State<HistoryPage> {
 
     if (transactions.isEmpty) return _buildEmptyState(context);
 
-    return ListView.builder(
-      padding: EdgeInsets.all(Responsive.padding(context)),
-      itemCount: transactions.length,
+    final visibleCount = _visibleCount < transactions.length ? _visibleCount : transactions.length;
+    final hasMore = visibleCount < transactions.length;
+
+    return ListView.separated(
+      padding: EdgeInsets.symmetric(vertical: Responsive.smallSpacing(context)),
+      itemCount: visibleCount + (hasMore ? 1 : 0),
+      separatorBuilder: (context, index) => const Divider(height: 1),
       itemBuilder: (context, index) {
+        if (index == visibleCount) {
+          return Padding(
+            padding: EdgeInsets.symmetric(vertical: Responsive.spacing(context)),
+            child: Center(
+              child: TextButton(
+                onPressed: () => setState(() => _visibleCount += _pageSize),
+                child: const Text('Show More'),
+              ),
+            ),
+          );
+        }
         final transaction = transactions[index];
         return TransactionTile(
           transaction: transaction,
@@ -116,17 +139,26 @@ class _HistoryPageState extends State<HistoryPage> {
         ChoiceChip(
           label: const Text('All'),
           selected: _filter == null,
-          onSelected: (_) => setState(() => _filter = null),
+          onSelected: (_) => setState(() {
+            _filter = null;
+            _visibleCount = _pageSize;
+          }),
         ),
         ChoiceChip(
           label: const Text('Expense'),
           selected: _filter == TransactionType.expense,
-          onSelected: (_) => setState(() => _filter = TransactionType.expense),
+          onSelected: (_) => setState(() {
+            _filter = TransactionType.expense;
+            _visibleCount = _pageSize;
+          }),
         ),
         ChoiceChip(
           label: const Text('Income'),
           selected: _filter == TransactionType.income,
-          onSelected: (_) => setState(() => _filter = TransactionType.income),
+          onSelected: (_) => setState(() {
+            _filter = TransactionType.income;
+            _visibleCount = _pageSize;
+          }),
         ),
       ],
     );

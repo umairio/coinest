@@ -4,9 +4,10 @@ import '../../models/transaction_record.dart';
 import '../../utils/responsive.dart';
 import '../../utils/theme.dart';
 
-/// A single transaction row (avatar, description, amount, category/date),
-/// tappable to edit. Shared between the flat "All" history list and the
-/// per-period transactions screen.
+/// A single transaction row: date, category, description, amount - in that
+/// order, left to right. Compact, no category-letter avatar, date shown
+/// once. Shared between the flat "All" history list and the per-period
+/// transactions screen.
 class TransactionTile extends StatelessWidget {
   final TransactionRecord transaction;
   final VoidCallback onTap;
@@ -21,74 +22,53 @@ class TransactionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final color =
         transaction.isIncome ? AppTheme.accentColor : AppTheme.errorColor;
-    return Card(
-      margin: EdgeInsets.only(bottom: Responsive.spacing(context)),
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.all(Responsive.padding(context)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: MediaQuery.of(context).size.width * 0.04,
-                    backgroundColor: color,
-                    child: Text(
-                      transaction.category.isNotEmpty
-                          ? transaction.category[0]
-                          : '?',
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
-                    ),
-                  ),
-                  SizedBox(width: Responsive.spacing(context)),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          transaction.description.isEmpty
-                              ? transaction.category
-                              : transaction.description,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        Text(
-                          DateFormat('dd MMM yyyy').format(transaction.date),
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  Text(
-                    transaction.signedFormattedAmount,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: color,
-                          fontWeight: FontWeight.bold,
-                        ),
-                  ),
-                  Icon(
-                    Icons.chevron_right,
-                    color: AppTheme.textColor.withValues(alpha: 0.4),
-                  ),
-                ],
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: Responsive.padding(context),
+          vertical: Responsive.smallSpacing(context),
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: Responsive.width(context) * 0.14,
+              child: Text(
+                DateFormat('d MMM yy').format(transaction.date),
+                style: Theme.of(context).textTheme.bodySmall,
               ),
-              SizedBox(height: Responsive.smallSpacing(context)),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Category: ${transaction.category}',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  Text(
-                    'Date: ${DateFormat('dd/MM/yyyy').format(transaction.date)}',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
+            ),
+            SizedBox(width: Responsive.smallSpacing(context)),
+            SizedBox(
+              width: Responsive.width(context) * 0.2,
+              child: Text(
+                transaction.category,
+                style: Theme.of(context).textTheme.bodySmall,
+                overflow: TextOverflow.ellipsis,
               ),
-            ],
-          ),
+            ),
+            SizedBox(width: Responsive.smallSpacing(context)),
+            Expanded(
+              child: Text(
+                transaction.description.isEmpty ? '-' : transaction.description,
+                style: Theme.of(context).textTheme.bodyMedium,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            SizedBox(width: Responsive.smallSpacing(context)),
+            Text(
+              transaction.signedFormattedAmount,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+            Icon(
+              Icons.chevron_right,
+              size: Responsive.iconSize(context) * 0.8,
+              color: AppTheme.textColor.withValues(alpha: 0.4),
+            ),
+          ],
         ),
       ),
     );

@@ -24,16 +24,26 @@ class CategoryProgressCard extends StatelessWidget {
   final List<CategoryProgressRow> rows;
   final String emptyMessage;
 
+  /// Optional total row (e.g. "Total Income") shown above the category
+  /// breakdown, so a section's total and its per-category split can live
+  /// in one card instead of two.
+  final String? totalLabel;
+  final double? totalAmount;
+  final Color? totalColor;
+
   const CategoryProgressCard({
     super.key,
     required this.title,
     required this.rows,
     required this.emptyMessage,
+    this.totalLabel,
+    this.totalAmount,
+    this.totalColor,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (rows.isEmpty) {
+    if (rows.isEmpty && totalLabel == null) {
       return Center(
         child: Text(
           emptyMessage,
@@ -49,7 +59,33 @@ class CategoryProgressCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title, style: Theme.of(context).textTheme.titleMedium),
-            SizedBox(height: Responsive.spacing(context)),
+            if (totalLabel != null) ...[
+              SizedBox(height: Responsive.smallSpacing(context)),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(totalLabel!, style: Theme.of(context).textTheme.bodyLarge),
+                  Text(
+                    NumberFormat.currency(
+                      symbol: 'Rs. ',
+                      locale: 'en_PK',
+                      decimalDigits: 0,
+                    ).format(totalAmount ?? 0),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: totalColor,
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
+                ],
+              ),
+              const Divider(),
+            ],
+            if (rows.isEmpty)
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: Responsive.smallSpacing(context)),
+                child: Text(emptyMessage, style: Theme.of(context).textTheme.bodyMedium),
+              ),
+            if (rows.isNotEmpty) SizedBox(height: Responsive.spacing(context)),
             ...rows.map((row) => Padding(
               padding: EdgeInsets.only(bottom: Responsive.spacing(context)),
               child: Column(
