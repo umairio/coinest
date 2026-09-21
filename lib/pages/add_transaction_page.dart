@@ -62,6 +62,18 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
       ? Categories.customExpenseCategoriesKey
       : Categories.customIncomeCategoriesKey;
 
+  List<String> get _builtInCategories =>
+      _selectedType == TransactionType.expense
+          ? Categories.expense
+          : Categories.income;
+
+  bool get _canRemoveSelectedCategory {
+    final category = _selectedCategory;
+    return !_isEditing &&
+        category != null &&
+        !_builtInCategories.contains(category);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -120,6 +132,53 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     } else {
       setState(() => _selectedCategory = category);
     }
+  }
+
+  Future<void> _removeSelectedCustomCategory() async {
+    final category = _selectedCategory;
+    if (category == null || !_canRemoveSelectedCategory) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Remove Category'),
+        content: Text('Remove "$category" from your custom categories?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.errorColor,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    final customCategories = prefs.getStringList(_customCategoriesKey) ?? [];
+    customCategories.remove(category);
+    await prefs.setStringList(_customCategoriesKey, customCategories);
+
+    if (!mounted) return;
+    setState(() {
+      if (_selectedType == TransactionType.expense) {
+        _expenseCategories.remove(category);
+      } else {
+        _incomeCategories.remove(category);
+      }
+      _selectedCategory = null;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$category removed')),
+    );
   }
 
   Future<void> _showAddCategoryDialog() async {
@@ -495,6 +554,13 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                         color: AppTheme.accentColor,
                         tooltip: 'Add New Category',
                       ),
+                      if (_canRemoveSelectedCategory)
+                        IconButton(
+                          onPressed: _removeSelectedCustomCategory,
+                          icon: const Icon(Icons.delete_outline),
+                          color: AppTheme.errorColor,
+                          tooltip: 'Remove Custom Category',
+                        ),
                     ],
                   ),
                   if (!_isEditing && (!_isDebtCategory || _countsAsCash)) ...[
