@@ -4,15 +4,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/transaction_record.dart';
 import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
+import '../providers/wallet_provider.dart';
 import '../utils/categories.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
+import 'widgets/wallet_selector.dart';
 
 /// Returned via Navigator.pop when [AddTransactionPage] is used in edit mode,
 /// so the caller (e.g. TransactionsListScreen) can update its own local list
 /// without re-fetching from the provider.
 class TransactionEditResult {
   final String transactionId;
+
   /// Null means the transaction was deleted.
   final TransactionRecord? updated;
   TransactionEditResult({required this.transactionId, this.updated});
@@ -38,19 +41,22 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
 
   late TransactionType _selectedType;
   String? _selectedCategory;
+  String? _selectedWalletId;
   late DateTime _selectedDate;
   bool _countsAsCash = true;
 
   bool get _isEditing => widget.existingTransaction != null;
 
   bool get _isDebtCategory =>
-      _selectedCategory != null && FinanceProvider.debtCategories.contains(_selectedCategory);
+      _selectedCategory != null &&
+      FinanceProvider.debtCategories.contains(_selectedCategory);
 
   List<String> _expenseCategories = List.of(Categories.expense);
   List<String> _incomeCategories = List.of(Categories.income);
 
-  List<String> get _categories =>
-      _selectedType == TransactionType.expense ? _expenseCategories : _incomeCategories;
+  List<String> get _categories => _selectedType == TransactionType.expense
+      ? _expenseCategories
+      : _incomeCategories;
 
   String get _customCategoriesKey => _selectedType == TransactionType.expense
       ? Categories.customExpenseCategoriesKey
@@ -74,8 +80,10 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
 
   Future<void> _loadCustomCategories() async {
     final prefs = await SharedPreferences.getInstance();
-    final customExpense = prefs.getStringList(Categories.customExpenseCategoriesKey) ?? [];
-    final customIncome = prefs.getStringList(Categories.customIncomeCategoriesKey) ?? [];
+    final customExpense =
+        prefs.getStringList(Categories.customExpenseCategoriesKey) ?? [];
+    final customIncome =
+        prefs.getStringList(Categories.customIncomeCategoriesKey) ?? [];
     setState(() {
       _expenseCategories = [...Categories.expense, ...customExpense];
       _incomeCategories = [...Categories.income, ...customIncome];
@@ -97,7 +105,8 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     final prefs = await SharedPreferences.getInstance();
     final key = _customCategoriesKey;
     final customCategories = prefs.getStringList(key) ?? [];
-    if (!customCategories.contains(category) && !_categories.contains(category)) {
+    if (!customCategories.contains(category) &&
+        !_categories.contains(category)) {
       customCategories.add(category);
       await prefs.setStringList(key, customCategories);
       setState(() {
@@ -213,7 +222,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
       return;
     }
 
-    provider.addTransaction(
+    await provider.addTransaction(
       type: _selectedType,
       category: _selectedCategory!,
       amount: amount,
@@ -222,7 +231,13 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
       contact: contact,
       countsAsCash: countsAsCash,
     );
+    await _applyWalletAdjustment(
+      amount: amount,
+      type: _selectedType,
+      countsAsCash: countsAsCash,
+    );
 
+    if (!mounted) return;
     FocusScope.of(context).unfocus();
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -242,7 +257,25 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     setState(() {
       _selectedDate = DateTime.now();
       _selectedCategory = null;
+      _selectedWalletId = null;
     });
+  }
+
+  Future<void> _applyWalletAdjustment({
+    required double amount,
+    required TransactionType type,
+    required bool countsAsCash,
+  }) async {
+    if (_selectedWalletId == null || !countsAsCash) return;
+
+    final walletProvider = Provider.of<WalletProvider>(context, listen: false);
+    for (final wallet in walletProvider.wallets) {
+      if (wallet.id != _selectedWalletId) continue;
+
+      final delta = type == TransactionType.income ? amount : -amount;
+      await walletProvider.updateBalance(wallet.id, wallet.balance + delta);
+      return;
+    }
   }
 
   Future<void> _confirmDelete() async {
@@ -250,7 +283,8 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete Transaction'),
-        content: const Text('Are you sure you want to delete this transaction? This cannot be undone.'),
+        content: const Text(
+            'Are you sure you want to delete this transaction? This cannot be undone.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -270,7 +304,8 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     final id = widget.existingTransaction!.id;
     await provider.deleteTransaction(id);
     if (!mounted) return;
-    Navigator.of(context).pop(TransactionEditResult(transactionId: id, updated: null));
+    Navigator.of(context)
+        .pop(TransactionEditResult(transactionId: id, updated: null));
   }
 
   void _selectType(TransactionType type) {
@@ -286,8 +321,10 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     // Extra headroom above the first field so the form doesn't start flush
     // against the app bar - the topmost controls are otherwise a stretch to
     // reach one-handed.
-    final topPadding = Responsive.spacing2(context) + Responsive.spacing(context);
+    final topPadding =
+        Responsive.spacing2(context) + Responsive.spacing(context);
     final pad = Responsive.padding(context);
+    final wallets = context.watch<WalletProvider>().wallets;
 
     final body = Column(
       children: [
@@ -460,13 +497,31 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                       ),
                     ],
                   ),
+                  if (!_isEditing && (!_isDebtCategory || _countsAsCash)) ...[
+                    SizedBox(height: Responsive.spacing(context)),
+                    Text(
+                      'Wallet (optional)',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: AppTheme.textColor.withValues(alpha: 0.8),
+                          ),
+                    ),
+                    SizedBox(height: Responsive.smallSpacing(context)),
+                    WalletSelector(
+                      wallets: wallets,
+                      selectedWalletId: _selectedWalletId,
+                      onChanged: (walletId) => setState(
+                        () => _selectedWalletId = walletId,
+                      ),
+                    ),
+                  ],
                   if (_isDebtCategory) ...[
                     SizedBox(height: Responsive.spacing(context)),
                     Autocomplete<String>(
-                      initialValue: TextEditingValue(text: _contactController.text),
+                      initialValue:
+                          TextEditingValue(text: _contactController.text),
                       optionsBuilder: (textEditingValue) {
-                        final provider =
-                            Provider.of<FinanceProvider>(context, listen: false);
+                        final provider = Provider.of<FinanceProvider>(context,
+                            listen: false);
                         if (textEditingValue.text.isEmpty) {
                           return provider.ledgerContacts;
                         }
@@ -474,15 +529,18 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                             .toLowerCase()
                             .contains(textEditingValue.text.toLowerCase()));
                       },
-                      onSelected: (selection) => _contactController.text = selection,
-                      fieldViewBuilder: (context, controller, focusNode, onSubmit) {
+                      onSelected: (selection) =>
+                          _contactController.text = selection,
+                      fieldViewBuilder:
+                          (context, controller, focusNode, onSubmit) {
                         controller.text = _contactController.text;
                         return TextFormField(
                           controller: controller,
                           focusNode: focusNode,
                           decoration: InputDecoration(
                             labelText: 'Contact',
-                            labelStyle: const TextStyle(color: AppTheme.textColor),
+                            labelStyle:
+                                const TextStyle(color: AppTheme.textColor),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
@@ -490,7 +548,8 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                           style: const TextStyle(color: AppTheme.textColor),
                           onChanged: (value) => _contactController.text = value,
                           validator: (value) {
-                            if (_isDebtCategory && (value == null || value.trim().isEmpty)) {
+                            if (_isDebtCategory &&
+                                (value == null || value.trim().isEmpty)) {
                               return 'Please enter a contact name';
                             }
                             return null;
@@ -500,7 +559,10 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                     ),
                     CheckboxListTile(
                       value: _countsAsCash,
-                      onChanged: (value) => setState(() => _countsAsCash = value ?? true),
+                      onChanged: (value) => setState(() {
+                        _countsAsCash = value ?? true;
+                        if (!_countsAsCash) _selectedWalletId = null;
+                      }),
                       title: const Text(
                         'Counts as real cash',
                         style: TextStyle(color: AppTheme.textColor),
@@ -549,12 +611,14 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
         Responsive.padding(context),
         Responsive.smallSpacing(context),
         Responsive.padding(context),
-        Responsive.smallSpacing(context) + MediaQuery.of(context).padding.bottom,
+        Responsive.smallSpacing(context) +
+            MediaQuery.of(context).padding.bottom,
       ),
       decoration: const BoxDecoration(
         color: AppTheme.secondaryColor,
         boxShadow: [
-          BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, -2)),
+          BoxShadow(
+              color: Colors.black26, blurRadius: 8, offset: Offset(0, -2)),
         ],
       ),
       child: SizedBox(

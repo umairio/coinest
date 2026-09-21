@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
+import '../providers/wallet_provider.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
+import 'widgets/wallet_selector.dart';
 
 enum _LedgerDirection { gave, gotBack, borrowed, paidBack }
 
@@ -69,6 +71,7 @@ class _AddLedgerEntryPageState extends State<AddLedgerEntryPage> {
   _LedgerDirection _direction = _LedgerDirection.gave;
   DateTime _selectedDate = DateTime.now();
   bool _countsAsCash = true;
+  String? _selectedWalletId;
 
   @override
   void initState() {
@@ -121,14 +124,30 @@ class _AddLedgerEntryPageState extends State<AddLedgerEntryPage> {
       contact: _contactController.text.trim(),
       countsAsCash: _countsAsCash,
     );
+    await _applyWalletAdjustment(amount);
 
     if (!mounted) return;
     Navigator.of(context).pop();
   }
 
+  Future<void> _applyWalletAdjustment(double amount) async {
+    if (_selectedWalletId == null || !_countsAsCash) return;
+
+    final walletProvider = Provider.of<WalletProvider>(context, listen: false);
+    for (final wallet in walletProvider.wallets) {
+      if (wallet.id != _selectedWalletId) continue;
+
+      final delta =
+          _direction.type == TransactionType.income ? amount : -amount;
+      await walletProvider.updateBalance(wallet.id, wallet.balance + delta);
+      return;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<FinanceProvider>(context, listen: false);
+    final wallets = context.watch<WalletProvider>().wallets;
     final pad = Responsive.padding(context);
 
     return Scaffold(
@@ -165,8 +184,9 @@ class _AddLedgerEntryPageState extends State<AddLedgerEntryPage> {
                   if (textEditingValue.text.isEmpty) {
                     return provider.ledgerContacts;
                   }
-                  return provider.ledgerContacts.where((c) =>
-                      c.toLowerCase().contains(textEditingValue.text.toLowerCase()));
+                  return provider.ledgerContacts.where((c) => c
+                      .toLowerCase()
+                      .contains(textEditingValue.text.toLowerCase()));
                 },
                 onSelected: (selection) => _contactController.text = selection,
                 fieldViewBuilder: (context, controller, focusNode, onSubmit) {
@@ -198,8 +218,12 @@ class _AddLedgerEntryPageState extends State<AddLedgerEntryPage> {
                 ),
                 keyboardType: TextInputType.number,
                 validator: (value) {
-                  if (value == null || value.isEmpty) return 'Please enter an amount';
-                  if (double.tryParse(value) == null) return 'Please enter a valid number';
+                  if (value == null || value.isEmpty) {
+                    return 'Please enter an amount';
+                  }
+                  if (double.tryParse(value) == null) {
+                    return 'Please enter a valid number';
+                  }
                   return null;
                 },
               ),
@@ -214,8 +238,10 @@ class _AddLedgerEntryPageState extends State<AddLedgerEntryPage> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}'),
-                      const Icon(Icons.calendar_today, color: AppTheme.accentColor),
+                      Text(
+                          '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}'),
+                      const Icon(Icons.calendar_today,
+                          color: AppTheme.accentColor),
                     ],
                   ),
                 ),
@@ -231,7 +257,10 @@ class _AddLedgerEntryPageState extends State<AddLedgerEntryPage> {
               SizedBox(height: Responsive.spacing(context)),
               CheckboxListTile(
                 value: _countsAsCash,
-                onChanged: (value) => setState(() => _countsAsCash = value ?? true),
+                onChanged: (value) => setState(() {
+                  _countsAsCash = value ?? true;
+                  if (!_countsAsCash) _selectedWalletId = null;
+                }),
                 title: const Text('Counts as real cash'),
                 subtitle: const Text(
                   'Turn off if this was settled without money actually moving '
@@ -242,6 +271,23 @@ class _AddLedgerEntryPageState extends State<AddLedgerEntryPage> {
                 contentPadding: EdgeInsets.zero,
                 activeColor: AppTheme.accentColor,
               ),
+              if (_countsAsCash) ...[
+                SizedBox(height: Responsive.spacing(context)),
+                Text(
+                  'Wallet (optional)',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppTheme.textColor.withValues(alpha: 0.8),
+                      ),
+                ),
+                SizedBox(height: Responsive.smallSpacing(context)),
+                WalletSelector(
+                  wallets: wallets,
+                  selectedWalletId: _selectedWalletId,
+                  onChanged: (walletId) => setState(
+                    () => _selectedWalletId = walletId,
+                  ),
+                ),
+              ],
               SizedBox(height: Responsive.spacing2(context)),
               SizedBox(
                 height: Responsive.buttonHeight(context),
