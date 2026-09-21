@@ -6,24 +6,8 @@ import '../../providers/finance_provider.dart';
 import '../../providers/wallet_provider.dart';
 import '../../utils/responsive.dart';
 import '../../utils/theme.dart';
-
-class _WalletBrand {
-  final IconData icon;
-  final Color color;
-  const _WalletBrand(this.icon, this.color);
-}
-
-const _walletBrands = <String, _WalletBrand>{
-  'Alfalah': _WalletBrand(Icons.account_balance, Color(0xFF8B1E3F)),
-  'JazzCash': _WalletBrand(Icons.smartphone, Color(0xFFE01F27)),
-  'EasyPaisa': _WalletBrand(Icons.smartphone, Color(0xFF2E9E4F)),
-  'Nayapay': _WalletBrand(Icons.smartphone, Color(0xFF00B8A9)),
-  'Savings': _WalletBrand(Icons.savings, Color(0xFFC9A227)),
-};
-
-_WalletBrand _brandFor(String name) =>
-    _walletBrands[name] ??
-    const _WalletBrand(Icons.account_balance_wallet, AppTheme.accentColor);
+import '../../utils/wallet_style.dart';
+import '../wallets_page.dart';
 
 /// Shows the manually-tracked wallets as a row of tappable app logos, plus a
 /// computed "Cash in Hand" total (all-time net worth minus what's sitting in
@@ -65,7 +49,7 @@ class _WalletsCardState extends State<WalletsCard> {
             padding: EdgeInsets.all(Responsive.padding(context)),
             child: Column(
               children: [
-                Text('Wallets', style: Theme.of(context).textTheme.titleLarge),
+                _WalletsHeader(onTap: () => _openWalletsPage(context)),
                 SizedBox(height: Responsive.spacing(context)),
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 200),
@@ -81,7 +65,6 @@ class _WalletsCardState extends State<WalletsCard> {
                                     child: _LogoChip(
                                       key: ValueKey(w.id),
                                       wallet: w,
-                                      brand: _brandFor(w.name),
                                       onTap: () => _selectWallet(w.id),
                                     ),
                                   ))
@@ -90,8 +73,8 @@ class _WalletsCardState extends State<WalletsCard> {
                       : _WalletDetailRow(
                           key: ValueKey('detail-${activeWallet.id}'),
                           wallet: activeWallet,
-                          onTapAmount: () =>
-                              _editBalance(context, walletProvider, activeWallet!),
+                          onTapAmount: () => _editBalance(
+                              context, walletProvider, activeWallet!),
                           onBack: _clearSelection,
                         ),
                 ),
@@ -139,17 +122,60 @@ class _WalletsCardState extends State<WalletsCard> {
       await provider.updateBalance(wallet.id, result);
     }
   }
+
+  void _openWalletsPage(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const WalletsPage()),
+    );
+  }
+}
+
+class _WalletsHeader extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _WalletsHeader({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Wallets',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            Tooltip(
+              message: 'Manage wallets',
+              child: Icon(
+                Icons.tune,
+                color: AppTheme.textColor.withValues(alpha: 0.8),
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              Icons.chevron_right,
+              color: AppTheme.textColor.withValues(alpha: 0.45),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _LogoChip extends StatelessWidget {
   final Wallet wallet;
-  final _WalletBrand brand;
   final VoidCallback onTap;
 
   const _LogoChip({
     super.key,
     required this.wallet,
-    required this.brand,
     required this.onTap,
   });
 
@@ -163,8 +189,12 @@ class _LogoChip extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 22,
-            backgroundColor: brand.color,
-            child: Icon(brand.icon, color: Colors.white, size: 22),
+            backgroundColor: walletColorFor(wallet.colorValue),
+            child: Icon(
+              walletIconFor(wallet.iconKey),
+              color: Colors.white,
+              size: 22,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
@@ -196,15 +226,16 @@ class _WalletDetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brand = _brandFor(wallet.name);
+    final color = walletColorFor(wallet.colorValue);
     return SizedBox(
       width: double.infinity,
       child: Row(
         children: [
           CircleAvatar(
             radius: 18,
-            backgroundColor: brand.color,
-            child: Icon(brand.icon, color: Colors.white, size: 18),
+            backgroundColor: color,
+            child: Icon(walletIconFor(wallet.iconKey),
+                color: Colors.white, size: 18),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -241,7 +272,8 @@ class _WalletDetailRow extends StatelessWidget {
             borderRadius: BorderRadius.circular(24),
             child: const Padding(
               padding: EdgeInsets.all(8),
-              child: Icon(Icons.arrow_back, size: 32, color: AppTheme.textColor),
+              child:
+                  Icon(Icons.arrow_back, size: 32, color: AppTheme.textColor),
             ),
           ),
         ],
@@ -276,7 +308,8 @@ class _CashInHandRow extends StatelessWidget {
               decimalDigits: 0,
             ).format(amount),
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: isNegative ? AppTheme.errorColor : AppTheme.accentColor,
+                  color:
+                      isNegative ? AppTheme.errorColor : AppTheme.accentColor,
                   fontWeight: FontWeight.bold,
                 ),
           ),

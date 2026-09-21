@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
 import '../models/wallet.dart';
 import '../services/database_helper.dart';
 
@@ -28,6 +29,40 @@ class WalletProvider with ChangeNotifier {
 
   Future<void> updateBalance(String id, double balance) async {
     await _dbHelper.updateWalletBalance(id, balance);
+    await _loadAll();
+  }
+
+  Future<void> addWallet({
+    required String name,
+    required String iconKey,
+    required int colorValue,
+    double balance = 0,
+  }) async {
+    final nextSortOrder = _wallets.isEmpty
+        ? 0
+        : _wallets
+                .map((wallet) => wallet.sortOrder)
+                .reduce((a, b) => a > b ? a : b) +
+            1;
+    final wallet = Wallet(
+      id: const Uuid().v4(),
+      name: name,
+      balance: balance,
+      sortOrder: nextSortOrder,
+      iconKey: iconKey,
+      colorValue: colorValue,
+    );
+    await _dbHelper.insertWallet(wallet);
+    await _loadAll();
+  }
+
+  Future<void> updateWallet(Wallet wallet) async {
+    await _dbHelper.updateWallet(wallet);
+    await _loadAll();
+  }
+
+  Future<void> deleteWallet(String id) async {
+    await _dbHelper.deleteWallet(id);
     await _loadAll();
   }
 }

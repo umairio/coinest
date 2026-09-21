@@ -5,13 +5,24 @@ import '../models/transaction_record.dart';
 import '../models/wallet.dart';
 import 'db_factory.dart';
 
+const _defaultWalletIconKey = 'account_balance_wallet';
+const _defaultWalletColorValue = 0xFF00BFA5;
+
+class _DefaultWalletSeed {
+  final String name;
+  final String iconKey;
+  final int colorValue;
+
+  const _DefaultWalletSeed(this.name, this.iconKey, this.colorValue);
+}
+
 /// Default wallets seeded on first run / upgrade, in display order.
-const _defaultWalletNames = [
-  'Alfalah',
-  'JazzCash',
-  'EasyPaisa',
-  'Savings',
-  'Nayapay',
+const _defaultWallets = [
+  _DefaultWalletSeed('Alfalah', 'account_balance', 0xFF8B1E3F),
+  _DefaultWalletSeed('JazzCash', 'smartphone', 0xFFE01F27),
+  _DefaultWalletSeed('EasyPaisa', 'smartphone', 0xFF2E9E4F),
+  _DefaultWalletSeed('Savings', 'savings', 0xFFC9A227),
+  _DefaultWalletSeed('Nayapay', 'smartphone', 0xFF00B8A9),
 ];
 
 class DatabaseHelper {
@@ -33,7 +44,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 5,
+      version: 6,
       onCreate: _createDB,
       onUpgrade: _onUpgrade,
     );
@@ -50,17 +61,22 @@ class DatabaseHelper {
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
         balance REAL NOT NULL DEFAULT 0,
-        sort_order INTEGER NOT NULL DEFAULT 0
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        icon_key TEXT NOT NULL DEFAULT '$_defaultWalletIconKey',
+        color_value INTEGER NOT NULL DEFAULT $_defaultWalletColorValue
       )
     ''');
     const uuid = Uuid();
     final batch = db.batch();
-    for (var i = 0; i < _defaultWalletNames.length; i++) {
+    for (var i = 0; i < _defaultWallets.length; i++) {
+      final wallet = _defaultWallets[i];
       batch.insert('wallets', {
         'id': uuid.v4(),
-        'name': _defaultWalletNames[i],
+        'name': wallet.name,
         'balance': 0.0,
         'sort_order': i,
+        'icon_key': wallet.iconKey,
+        'color_value': wallet.colorValue,
       });
     }
     await batch.commit(noResult: true);
@@ -110,6 +126,39 @@ class DatabaseHelper {
         'ALTER TABLE transactions ADD COLUMN counts_as_cash INTEGER NOT NULL DEFAULT 1',
       );
     }
+    if (oldVersion < 6) {
+      await _ensureWalletStyleColumns(db);
+    }
+  }
+
+  Future<void> _ensureWalletStyleColumns(Database db) async {
+    final columns = await db.rawQuery('PRAGMA table_info(wallets)');
+    final names = columns.map((column) => column['name'] as String).toSet();
+
+    if (!names.contains('icon_key')) {
+      await db.execute(
+        "ALTER TABLE wallets ADD COLUMN icon_key TEXT NOT NULL DEFAULT '$_defaultWalletIconKey'",
+      );
+    }
+    if (!names.contains('color_value')) {
+      await db.execute(
+        'ALTER TABLE wallets ADD COLUMN color_value INTEGER NOT NULL DEFAULT $_defaultWalletColorValue',
+      );
+    }
+
+    final batch = db.batch();
+    for (final wallet in _defaultWallets) {
+      batch.update(
+        'wallets',
+        {
+          'icon_key': wallet.iconKey,
+          'color_value': wallet.colorValue,
+        },
+        where: 'name = ?',
+        whereArgs: [wallet.name],
+      );
+    }
+    await batch.commit(noResult: true);
   }
 
   Future<void> insertTransaction(TransactionRecord transaction) async {
@@ -194,5 +243,29 @@ class DatabaseHelper {
       where: 'id = ?',
       whereArgs: [id],
     );
+  }
+
+  Future<void> insertWallet(Wallet wallet) async {
+    final db = await database;
+    await db.insert(
+      'wallets',
+      wallet.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> updateWallet(Wallet wallet) async {
+    final db = await database;
+    await db.update(
+      'wallets',
+      wallet.toMap(),
+      where: 'id = ?',
+      whereArgs: [wallet.id],
+    );
+  }
+
+  Future<void> deleteWallet(String id) async {
+    final db = await database;
+    await db.delete('wallets', where: 'id = ?', whereArgs: [id]);
   }
 }
