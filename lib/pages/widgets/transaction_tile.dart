@@ -36,6 +36,9 @@ class TransactionTile extends StatelessWidget {
               child: Text(
                 DateFormat('d MMM yy').format(transaction.date),
                 style: Theme.of(context).textTheme.bodySmall,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
             SizedBox(width: Responsive.smallSpacing(context)),
@@ -56,12 +59,16 @@ class TransactionTile extends StatelessWidget {
               ),
             ),
             SizedBox(width: Responsive.smallSpacing(context)),
-            Text(
-              transaction.signedFormattedAmount,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.bold,
-                  ),
+            Flexible(
+              child: Text(
+                transaction.signedFormattedAmount,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.bold,
+                    ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
             Icon(
               Icons.chevron_right,

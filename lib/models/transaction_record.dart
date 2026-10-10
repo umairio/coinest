@@ -19,6 +19,11 @@ class TransactionRecord {
   /// are excluded everywhere else.
   final bool countsAsCash;
 
+  /// The wallet (bank/mobile account) this transaction's amount was moved
+  /// into or out of, if the user picked one. Null means it was Cash in
+  /// Hand (CIH) - no named wallet's balance was adjusted.
+  final String? walletId;
+
   TransactionRecord({
     required this.id,
     required this.type,
@@ -28,6 +33,7 @@ class TransactionRecord {
     required this.description,
     this.contact,
     this.countsAsCash = true,
+    this.walletId,
   });
 
   bool get isIncome => type == TransactionType.income;
@@ -50,6 +56,7 @@ class TransactionRecord {
       'description': description,
       'contact': contact,
       'counts_as_cash': countsAsCash ? 1 : 0,
+      'wallet_id': walletId,
     };
   }
 
@@ -63,6 +70,7 @@ class TransactionRecord {
       description: map['description'] as String? ?? '',
       contact: map['contact'] as String?,
       countsAsCash: (map['counts_as_cash'] as int? ?? 1) == 1,
+      walletId: map['wallet_id'] as String?,
     );
   }
 
@@ -75,6 +83,7 @@ class TransactionRecord {
     String? description,
     String? contact,
     bool? countsAsCash,
+    String? walletId,
   }) {
     return TransactionRecord(
       id: id ?? this.id,
@@ -85,6 +94,7 @@ class TransactionRecord {
       description: description ?? this.description,
       contact: contact ?? this.contact,
       countsAsCash: countsAsCash ?? this.countsAsCash,
+      walletId: walletId ?? this.walletId,
     );
   }
 }

@@ -45,6 +45,11 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
   late DateTime _selectedDate;
   bool _countsAsCash = true;
 
+  /// Guards against a double-tap on Save/Delete firing the async save or
+  /// delete twice (which would create a duplicate transaction, or double
+  /// up the wallet balance adjustment).
+  bool _isSaving = false;
+
   bool get _isEditing => widget.existingTransaction != null;
 
   bool get _isDebtCategory =>
@@ -86,6 +91,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
       _descriptionController.text = existing.description;
       _contactController.text = existing.contact ?? '';
       _countsAsCash = existing.countsAsCash;
+      _selectedWalletId = existing.walletId;
     }
     _loadCustomCategories();
   }
@@ -248,7 +254,10 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
   }
 
   Future<void> _submitForm() async {
+    if (_isSaving) return;
     if (!_formKey.currentState!.validate()) return;
+    setState(() => _isSaving = true);
+
     final provider = Provider.of<FinanceProvider>(context, listen: false);
     final amount = double.parse(_amountController.text);
     final description = _descriptionController.text;
@@ -272,8 +281,15 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
         description: description,
         contact: contact,
         countsAsCash: countsAsCash,
+        walletId: _selectedWalletId,
       );
       await provider.updateTransaction(updated);
+      await _applyWalletAdjustment(
+        amount: amount,
+        type: _selectedType,
+        countsAsCash: countsAsCash,
+        previous: widget.existingTransaction,
+      );
       if (!mounted) return;
       Navigator.of(context).pop(
         TransactionEditResult(transactionId: updated.id, updated: updated),
@@ -289,6 +305,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
       description: description,
       contact: contact,
       countsAsCash: countsAsCash,
+      walletId: _selectedWalletId,
     );
     await _applyWalletAdjustment(
       amount: amount,
@@ -317,27 +334,43 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
       _selectedDate = DateTime.now();
       _selectedCategory = null;
       _selectedWalletId = null;
+      _isSaving = false;
     });
   }
 
-  Future<void> _applyWalletAdjustment({
-    required double amount,
-    required TransactionType type,
-    required bool countsAsCash,
-  }) async {
-    if (_selectedWalletId == null || !countsAsCash) return;
-
+  Future<void> _bumpWallet(String walletId, double delta) async {
     final walletProvider = Provider.of<WalletProvider>(context, listen: false);
     for (final wallet in walletProvider.wallets) {
-      if (wallet.id != _selectedWalletId) continue;
-
-      final delta = type == TransactionType.income ? amount : -amount;
+      if (wallet.id != walletId) continue;
       await walletProvider.updateBalance(wallet.id, wallet.balance + delta);
       return;
     }
   }
 
+  /// Applies the new wallet's balance delta for this save, first reversing
+  /// whatever delta [previous] (the transaction as it stood before this
+  /// edit) had applied - so editing a transaction's amount, type, or wallet
+  /// corrects the old wallet rather than double-counting on top of it.
+  /// [previous] is null when adding a new transaction (nothing to reverse).
+  Future<void> _applyWalletAdjustment({
+    required double amount,
+    required TransactionType type,
+    required bool countsAsCash,
+    TransactionRecord? previous,
+  }) async {
+    if (previous?.walletId != null && previous!.countsAsCash) {
+      final reverseDelta = previous.isIncome ? -previous.amount : previous.amount;
+      await _bumpWallet(previous.walletId!, reverseDelta);
+    }
+    if (_selectedWalletId != null && countsAsCash) {
+      final delta = type == TransactionType.income ? amount : -amount;
+      await _bumpWallet(_selectedWalletId!, delta);
+    }
+  }
+
   Future<void> _confirmDelete() async {
+    if (_isSaving) return;
+    setState(() => _isSaving = true);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -357,10 +390,19 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true) {
+      if (mounted) setState(() => _isSaving = false);
+      return;
+    }
+    if (!mounted) return;
 
     final provider = Provider.of<FinanceProvider>(context, listen: false);
-    final id = widget.existingTransaction!.id;
+    final existing = widget.existingTransaction!;
+    final id = existing.id;
+    if (existing.walletId != null && existing.countsAsCash) {
+      final reverseDelta = existing.isIncome ? -existing.amount : existing.amount;
+      await _bumpWallet(existing.walletId!, reverseDelta);
+    }
     await provider.deleteTransaction(id);
     if (!mounted) return;
     Navigator.of(context)
@@ -563,7 +605,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                         ),
                     ],
                   ),
-                  if (!_isEditing && (!_isDebtCategory || _countsAsCash)) ...[
+                  if (!_isDebtCategory || _countsAsCash) ...[
                     SizedBox(height: Responsive.spacing(context)),
                     Text(
                       'Wallet (optional)',
@@ -659,7 +701,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
         title: const Text('Edit Transaction'),
         actions: [
           IconButton(
-            onPressed: _confirmDelete,
+            onPressed: _isSaving ? null : _confirmDelete,
             icon: const Icon(Icons.delete_outline),
             tooltip: 'Delete',
           ),
@@ -691,7 +733,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
         width: double.infinity,
         height: Responsive.buttonHeight(context),
         child: ElevatedButton(
-          onPressed: _submitForm,
+          onPressed: _isSaving ? null : _submitForm,
           style: ElevatedButton.styleFrom(
             backgroundColor: AppTheme.accentColor,
             foregroundColor: Colors.white,

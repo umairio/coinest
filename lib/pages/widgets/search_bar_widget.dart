@@ -12,7 +12,7 @@ class SearchBarWidget extends StatelessWidget {
     return TextField(
       controller: controller,
       decoration: InputDecoration(
-        hintText: 'Search expenses...',
+        hintText: 'Search transactions...',
         prefixIcon: const Icon(Icons.search),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),

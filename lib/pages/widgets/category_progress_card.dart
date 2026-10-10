@@ -10,12 +10,17 @@ class CategoryProgressRow {
   final Color color;
   final VoidCallback? onEdit;
 
+  /// When set, the row is tappable (e.g. to drill into that category's
+  /// transactions for the period).
+  final VoidCallback? onTap;
+
   const CategoryProgressRow({
     required this.category,
     required this.amount,
     required this.ratio,
     required this.color,
     this.onEdit,
+    this.onTap,
   });
 }
 
@@ -86,9 +91,8 @@ class CategoryProgressCard extends StatelessWidget {
                 child: Text(emptyMessage, style: Theme.of(context).textTheme.bodyMedium),
               ),
             if (rows.isNotEmpty) SizedBox(height: Responsive.spacing(context)),
-            ...rows.map((row) => Padding(
-              padding: EdgeInsets.only(bottom: Responsive.spacing(context)),
-              child: Column(
+            ...rows.map((row) {
+              final content = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
@@ -122,6 +126,14 @@ class CategoryProgressCard extends StatelessWidget {
                               ),
                             ),
                           ],
+                          if (row.onTap != null) ...[
+                            SizedBox(width: Responsive.smallSpacing(context)),
+                            Icon(
+                              Icons.chevron_right,
+                              size: 16,
+                              color: AppTheme.textColor.withValues(alpha: 0.4),
+                            ),
+                          ],
                         ],
                       ),
                     ],
@@ -137,8 +149,15 @@ class CategoryProgressCard extends StatelessWidget {
                     ),
                   ),
                 ],
-              ),
-            )),
+              );
+
+              return Padding(
+                padding: EdgeInsets.only(bottom: Responsive.spacing(context)),
+                child: row.onTap == null
+                    ? content
+                    : InkWell(onTap: row.onTap, child: content),
+              );
+            }),
           ],
         ),
       ),

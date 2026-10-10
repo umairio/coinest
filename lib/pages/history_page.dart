@@ -168,9 +168,6 @@ class _HistoryPageState extends State<HistoryPage> {
     final filteredTransactions = _filter == null
         ? data.transactions
         : data.transactions.where((t) => t.type == _filter).toList();
-    final categoryTotals = _filter == TransactionType.income
-        ? data.incomeCategoryTotals
-        : data.expenseCategoryTotals;
 
     return Card(
       margin: EdgeInsets.only(bottom: Responsive.spacing(context)),
@@ -189,12 +186,14 @@ class _HistoryPageState extends State<HistoryPage> {
                 const Divider(color: AppTheme.accentColor),
                 _buildSummaryRow(context, 'Net Savings', data.netSavings, isRemaining: true),
                 SizedBox(height: Responsive.spacing(context)),
-                _buildCategoryBreakdown(
-                  context,
-                  _filter == TransactionType.income ? 'Income Categories' : 'Expense Categories',
-                  categoryTotals,
-                ),
-                SizedBox(height: Responsive.spacing(context)),
+                if (_filter != TransactionType.income) ...[
+                  _buildCategoryBreakdown(context, 'Expense Categories', data.expenseCategoryTotals),
+                  SizedBox(height: Responsive.spacing(context)),
+                ],
+                if (_filter != TransactionType.expense) ...[
+                  _buildCategoryBreakdown(context, 'Income Categories', data.incomeCategoryTotals),
+                  SizedBox(height: Responsive.spacing(context)),
+                ],
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(

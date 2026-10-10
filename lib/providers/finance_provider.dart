@@ -90,6 +90,7 @@ class FinanceProvider with ChangeNotifier {
     required String description,
     String? contact,
     bool countsAsCash = true,
+    String? walletId,
   }) async {
     final tx = TransactionRecord(
       id: const Uuid().v4(),
@@ -100,6 +101,7 @@ class FinanceProvider with ChangeNotifier {
       description: description,
       contact: contact,
       countsAsCash: countsAsCash,
+      walletId: walletId,
     );
     await _dbHelper.insertTransaction(tx);
     await _loadAll();

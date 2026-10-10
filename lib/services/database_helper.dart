@@ -44,7 +44,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 6,
+      version: 7,
       onCreate: _createDB,
       onUpgrade: _onUpgrade,
     );
@@ -92,7 +92,8 @@ class DatabaseHelper {
         date TEXT NOT NULL,
         description TEXT NOT NULL DEFAULT '',
         contact TEXT,
-        counts_as_cash INTEGER NOT NULL DEFAULT 1
+        counts_as_cash INTEGER NOT NULL DEFAULT 1,
+        wallet_id TEXT
       )
     ''');
     await db.execute(
@@ -128,6 +129,9 @@ class DatabaseHelper {
     }
     if (oldVersion < 6) {
       await _ensureWalletStyleColumns(db);
+    }
+    if (oldVersion < 7) {
+      await db.execute('ALTER TABLE transactions ADD COLUMN wallet_id TEXT');
     }
   }
 

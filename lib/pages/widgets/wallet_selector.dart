@@ -26,9 +26,9 @@ class WalletSelector extends StatelessWidget {
       runSpacing: spacing,
       children: [
         _WalletSelectorItem(
-          label: 'None',
-          semanticLabel: 'No wallet selected',
-          icon: Icons.remove_circle_outline,
+          label: 'CIH',
+          semanticLabel: 'Cash in Hand (no wallet selected)',
+          icon: Icons.wallet,
           color: AppTheme.accentColor,
           selected: selectedWalletId == null,
           onTap: () => onChanged(null),

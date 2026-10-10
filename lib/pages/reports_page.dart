@@ -3,9 +3,12 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../models/monthly_trend_point.dart';
+import '../models/transaction_record.dart';
+import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
+import 'transactions_list_screen.dart';
 import 'widgets/category_progress_card.dart';
 import 'widgets/monthly_trend_charts.dart';
 
@@ -207,6 +210,7 @@ class _ReportsPageState extends State<ReportsPage> {
         amount: e.value,
         ratio: ratio,
         color: AppTheme.errorColor,
+        onTap: () => _openCategoryTransactions(context, summary, e.key, TransactionType.expense),
       );
     }).toList();
 
@@ -230,6 +234,7 @@ class _ReportsPageState extends State<ReportsPage> {
         amount: e.value,
         ratio: ratio,
         color: AppTheme.accentColor,
+        onTap: () => _openCategoryTransactions(context, summary, e.key, TransactionType.income),
       );
     }).toList();
 
@@ -240,6 +245,23 @@ class _ReportsPageState extends State<ReportsPage> {
       totalColor: AppTheme.accentColor,
       rows: rows,
       emptyMessage: 'No income in this period',
+    );
+  }
+
+  void _openCategoryTransactions(
+      BuildContext context, dynamic summary, String category, TransactionType type) {
+    final transactions = (summary.transactions as List)
+        .cast<TransactionRecord>()
+        .where((t) => t.category == category && t.type == type)
+        .toList();
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => TransactionsListScreen(
+          periodLabel: '$category - ${summary.label}',
+          transactions: transactions,
+        ),
+      ),
     );
   }
 
