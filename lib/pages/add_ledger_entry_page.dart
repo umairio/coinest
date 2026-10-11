@@ -295,7 +295,7 @@ class _AddLedgerEntryPageState extends State<AddLedgerEntryPage> {
                   onPressed: _submit,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.accentColor,
-                    foregroundColor: Colors.white,
+                    foregroundColor: AppTheme.primaryColor,
                   ),
                   child: const Text('Save'),
                 ),

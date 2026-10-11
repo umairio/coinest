@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/transaction_record.dart';
@@ -158,7 +159,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.errorColor,
-              foregroundColor: Colors.white,
+              foregroundColor: AppTheme.primaryColor,
             ),
             child: const Text('Remove'),
           ),
@@ -419,13 +420,17 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
 
   @override
   Widget build(BuildContext context) {
-    // Extra headroom above the first field so the form doesn't start flush
-    // against the app bar - the topmost controls are otherwise a stretch to
-    // reach one-handed.
-    final topPadding =
-        Responsive.spacing2(context) + Responsive.spacing(context);
+    // Keep controls within reach on tall phones, while preserving room
+    // for fields on shorter screens and in landscape.
+    final screenSize = MediaQuery.sizeOf(context);
+    final topPadding = screenSize.width > screenSize.height
+        ? 16.0
+        : (24.0 + (screenSize.height - 700.0) * 0.16).clamp(16.0, 72.0);
     final pad = Responsive.padding(context);
     final wallets = context.watch<WalletProvider>().wallets;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
 
     final body = Column(
       children: [
@@ -438,7 +443,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'What would you like to add?',
+                    _isEditing ? 'Transaction type' : 'What would you like to add?',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   SizedBox(height: Responsive.spacing(context)),
@@ -480,7 +485,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}',
+                            DateFormat('EEE, d MMM yyyy').format(_selectedDate),
                             style: const TextStyle(color: AppTheme.textColor),
                           ),
                           const Icon(
@@ -490,6 +495,22 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                         ],
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Today'),
+                        selected: DateUtils.isSameDay(_selectedDate, today),
+                        onSelected: (_) => setState(() => _selectedDate = today),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Yesterday'),
+                        selected: DateUtils.isSameDay(_selectedDate, yesterday),
+                        onSelected: (_) => setState(() => _selectedDate = yesterday),
+                      ),
+                    ],
                   ),
                   SizedBox(height: Responsive.spacing(context)),
                   TextFormField(
@@ -736,18 +757,34 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
           onPressed: _isSaving ? null : _submitForm,
           style: ElevatedButton.styleFrom(
             backgroundColor: AppTheme.accentColor,
-            foregroundColor: Colors.white,
+            foregroundColor: AppTheme.primaryColor,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
           ),
-          child: Text(
-            _isEditing ? 'Save Changes' : 'Add ${_selectedType.label}',
-            style: TextStyle(
-              fontSize: Responsive.body(context),
-              fontWeight: FontWeight.bold,
-            ),
-          ),
+          child: _isSaving
+              ? Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    const Text('Saving…'),
+                  ],
+                )
+              : Text(
+                  _isEditing ? 'Save Changes' : 'Add ${_selectedType.label}',
+                  style: TextStyle(
+                    fontSize: Responsive.body(context),
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
         ),
       ),
     );

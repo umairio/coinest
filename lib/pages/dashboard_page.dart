@@ -4,7 +4,7 @@ import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
-import 'settings_page.dart';
+import 'add_transaction_page.dart';
 import 'widgets/category_progress_card.dart';
 import 'widgets/summary_card.dart';
 import 'widgets/wallets_card.dart';
@@ -29,11 +29,14 @@ class _DashboardPageState extends State<DashboardPage> {
     super.dispose();
   }
 
-  Widget _buildExpenseCategoryProgress(BuildContext context, FinanceProvider provider) {
+  Widget _buildExpenseCategoryProgress(
+      BuildContext context, FinanceProvider provider) {
     final categoryTotals = provider.categoryTotalsThisMonth;
     if (categoryTotals.isEmpty) {
       return const Center(
-        child: SizedBox(height: 60, child: Center(child: Text('No expenses recorded this month'))),
+        child: SizedBox(
+            height: 60,
+            child: Center(child: Text('No expenses recorded this month'))),
       );
     }
 
@@ -45,7 +48,8 @@ class _DashboardPageState extends State<DashboardPage> {
         amount: e.value,
         ratio: ratio,
         color: AppTheme.errorColor,
-        onEdit: () => _editPlanned(context, provider, TransactionType.expense, e.key, planned),
+        onEdit: () => _editPlanned(
+            context, provider, TransactionType.expense, e.key, planned),
       );
     }).toList();
 
@@ -56,11 +60,14 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  Widget _buildIncomeCategoryProgress(BuildContext context, FinanceProvider provider) {
+  Widget _buildIncomeCategoryProgress(
+      BuildContext context, FinanceProvider provider) {
     final categoryTotals = provider.incomeCategoryTotalsThisMonth;
     if (categoryTotals.isEmpty) {
       return const Center(
-        child: SizedBox(height: 60, child: Center(child: Text('No income recorded this month'))),
+        child: SizedBox(
+            height: 60,
+            child: Center(child: Text('No income recorded this month'))),
       );
     }
 
@@ -72,7 +79,8 @@ class _DashboardPageState extends State<DashboardPage> {
         amount: e.value,
         ratio: ratio,
         color: AppTheme.accentColor,
-        onEdit: () => _editPlanned(context, provider, TransactionType.income, e.key, planned),
+        onEdit: () => _editPlanned(
+            context, provider, TransactionType.income, e.key, planned),
       );
     }).toList();
 
@@ -83,9 +91,10 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  Future<void> _editPlanned(BuildContext context, FinanceProvider provider, TransactionType type,
-      String category, double currentPlanned) async {
-    final controller = TextEditingController(text: currentPlanned.toStringAsFixed(0));
+  Future<void> _editPlanned(BuildContext context, FinanceProvider provider,
+      TransactionType type, String category, double currentPlanned) async {
+    final controller =
+        TextEditingController(text: currentPlanned.toStringAsFixed(0));
     final result = await showDialog<double>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -120,7 +129,8 @@ class _DashboardPageState extends State<DashboardPage> {
   Widget build(BuildContext context) {
     return Consumer<FinanceProvider>(
       builder: (context, financeProvider, child) {
-        final currentMonthTransactions = financeProvider.currentMonthTransactions;
+        final currentMonthTransactions =
+            financeProvider.currentMonthTransactions;
         final filteredTransactions = _searchQuery.isEmpty
             ? currentMonthTransactions
             : currentMonthTransactions.where((transaction) {
@@ -136,32 +146,6 @@ class _DashboardPageState extends State<DashboardPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Dashboard',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.settings),
-                    tooltip: 'Settings',
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => Scaffold(
-                          appBar: AppBar(
-                            title: const Text('Settings'),
-                            backgroundColor: AppTheme.accentColor,
-                            foregroundColor: Colors.white,
-                          ),
-                          body: const SettingsPage(),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: Responsive.spacing(context)),
               SummaryCard(provider: financeProvider),
               SizedBox(height: Responsive.spacing(context)),
               const WalletsCard(),
@@ -181,8 +165,15 @@ class _DashboardPageState extends State<DashboardPage> {
               SizedBox(height: Responsive.smallSpacing(context)),
               RecentTransactionsList(
                 transactions: filteredTransactions,
-                emptyState: const EmptyStateCard(message: 'No transactions found'),
+                onTransactionTap: (transaction) => Navigator.of(context).push<TransactionEditResult>(
+                  MaterialPageRoute(
+                    builder: (_) => AddTransactionPage(existingTransaction: transaction),
+                  ),
+                ),
+                emptyState:
+                    const EmptyStateCard(message: 'No transactions found'),
               ),
+              SizedBox(height: Responsive.spacing(context)),
             ],
           ),
         );

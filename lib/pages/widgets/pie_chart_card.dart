@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../../utils/responsive.dart';
+import '../../utils/theme.dart';
 
 /// Displays the expense distribution pie chart and its legend.
 class PieChartCard extends StatelessWidget {
@@ -47,14 +48,7 @@ class PieChartCard extends StatelessWidget {
     BuildContext context,
     Map<String, double> categoryTotals,
   ) {
-    final List<Color> colors = [
-      Colors.blue,
-      Colors.red,
-      Colors.green,
-      Colors.orange,
-      Colors.purple,
-      Colors.teal,
-    ];
+    const colors = AppTheme.chartColors;
     final total =
         categoryTotals.values.fold(0.0, (sum, amount) => sum + amount);
     return categoryTotals.entries.map((entry) {
@@ -68,7 +62,7 @@ class PieChartCard extends StatelessWidget {
         titleStyle: TextStyle(
           fontSize: Responsive.small(context),
           fontWeight: FontWeight.bold,
-          color: Colors.white,
+          color: AppTheme.primaryColor,
         ),
       );
     }).toList();
@@ -81,14 +75,7 @@ class PieChartLegend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final List<Color> colors = [
-      Colors.blue,
-      Colors.red,
-      Colors.green,
-      Colors.orange,
-      Colors.purple,
-      Colors.teal,
-    ];
+    const colors = AppTheme.chartColors;
     return Wrap(
       spacing: Responsive.spacing(context),
       runSpacing: Responsive.smallSpacing(context),

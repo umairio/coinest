@@ -22,10 +22,13 @@ class SummaryCard extends StatelessWidget {
             ),
             SizedBox(height: Responsive.smallSpacing(context)),
             _SummaryRow(
-                label: 'Income (This Month)', amount: provider.totalIncomeThisMonth),
+                label: 'Income (This Month)',
+                amount: provider.totalIncomeThisMonth),
             _SummaryRow(
-                label: 'Total Expenses', amount: provider.totalExpensesThisMonth),
-            const Divider(color: AppTheme.accentColor),
+                label: 'Total Expenses',
+                amount: provider.totalExpensesThisMonth,
+                isNegative: true),
+            const Divider(),
             _SummaryRow(
               label: 'Net Savings',
               amount: provider.netSavingsThisMonth,

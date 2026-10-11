@@ -29,8 +29,32 @@ class _HistoryPageState extends State<HistoryPage> {
   /// How many "All" transactions are rendered at once. A long list is
   /// heavy to build and scroll all in one go, so this pages it and grows
   /// on "Show More" instead of rendering everything up front.
-  static const int _pageSize = 30;
+  static const int _pageSize = 100;
   int _visibleCount = _pageSize;
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  bool _matchesTransaction(TransactionRecord transaction) {
+    if (_filter != null && transaction.type != _filter) return false;
+    return _searchQuery.isEmpty ||
+        transaction.description.toLowerCase().contains(_searchQuery) ||
+        transaction.category.toLowerCase().contains(_searchQuery) ||
+        transaction.amount.toString().contains(_searchQuery.replaceAll(',', ''));
+  }
+
+  void _updateSearch(String value) {
+    setState(() {
+      _searchQuery = value.trim().toLowerCase();
+      _visibleCount = _pageSize;
+    });
+  }
+
 
   @override
   Widget build(BuildContext context) {
@@ -47,6 +71,27 @@ class _HistoryPageState extends State<HistoryPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
+                  TextField(
+                    controller: _searchController,
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: 'Search description, category or amount',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      suffixIcon: _searchController.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Clear search',
+                              icon: const Icon(Icons.close_rounded),
+                              onPressed: () {
+                                _searchController.clear();
+                                _updateSearch('');
+                              },
+                            ),
+                    ),
+                    onChanged: _updateSearch,
+                    onSubmitted: (_) => FocusScope.of(context).unfocus(),
+                  ),
+                  SizedBox(height: Responsive.smallSpacing(context)),
                   SegmentedButton<_HistoryView>(
                     segments: const [
                       ButtonSegment(value: _HistoryView.all, label: Text('All')),
@@ -54,10 +99,13 @@ class _HistoryPageState extends State<HistoryPage> {
                           value: _HistoryView.monthly, label: Text('Monthly')),
                     ],
                     selected: {_view},
-                    onSelectionChanged: (selection) => setState(() {
-                      _view = selection.first;
-                      _visibleCount = _pageSize;
-                    }),
+                    onSelectionChanged: (selection) {
+                      FocusScope.of(context).unfocus();
+                      setState(() {
+                        _view = selection.first;
+                        _visibleCount = _pageSize;
+                      });
+                    },
                   ),
                   SizedBox(height: Responsive.smallSpacing(context)),
                   _buildFilterChips(context),
@@ -76,28 +124,42 @@ class _HistoryPageState extends State<HistoryPage> {
   }
 
   Widget _buildAllTransactions(BuildContext context, FinanceProvider provider) {
-    final transactions = _filter == null
-        ? provider.allTransactions
-        : provider.allTransactions.where((t) => t.type == _filter).toList();
+    final transactions = provider.allTransactions
+        .where(_matchesTransaction).toList();
 
     if (transactions.isEmpty) return _buildEmptyState(context);
 
     final visibleCount = _visibleCount < transactions.length ? _visibleCount : transactions.length;
     final hasMore = visibleCount < transactions.length;
+    final remainingCount = transactions.length - visibleCount;
+    final nextCount = remainingCount < _pageSize ? remainingCount : _pageSize;
 
     return ListView.separated(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.symmetric(vertical: Responsive.smallSpacing(context)),
-      itemCount: visibleCount + (hasMore ? 1 : 0),
+      itemCount: visibleCount + 1,
       separatorBuilder: (context, index) => const Divider(height: 1),
       itemBuilder: (context, index) {
         if (index == visibleCount) {
           return Padding(
             padding: EdgeInsets.symmetric(vertical: Responsive.spacing(context)),
-            child: Center(
-              child: TextButton(
-                onPressed: () => setState(() => _visibleCount += _pageSize),
-                child: const Text('Show More'),
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Showing $visibleCount of ${transactions.length} transactions',
+                  style: Theme.of(context).textTheme.bodySmall,
+                  textAlign: TextAlign.center,
+                ),
+                if (hasMore) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () => setState(() => _visibleCount += nextCount),
+                    icon: const Icon(Icons.expand_more_rounded),
+                    label: Text('Show $nextCount more'),
+                  ),
+                ],
+              ],
             ),
           );
         }
@@ -120,9 +182,32 @@ class _HistoryPageState extends State<HistoryPage> {
   }
 
   Widget _buildMonthlyView(BuildContext context, FinanceProvider provider) {
-    final monthlyHistory = provider.getMonthlyHistory();
+    final monthlyHistory = provider.getMonthlyHistory()
+        .map((month) {
+          if (_searchQuery.isEmpty) return month;
+          final matches = month.transactions.where(_matchesTransaction).toList();
+          final expenses = <String, double>{};
+          final income = <String, double>{};
+          for (final transaction in matches) {
+            final totals = transaction.isIncome ? income : expenses;
+            totals.update(transaction.category, (value) => value + transaction.amount,
+                ifAbsent: () => transaction.amount);
+          }
+          return PeriodSummary(
+            label: month.label,
+            range: month.range,
+            income: income.values.fold(0.0, (sum, value) => sum + value),
+            expenses: expenses.values.fold(0.0, (sum, value) => sum + value),
+            expenseCategoryTotals: expenses,
+            incomeCategoryTotals: income,
+            transactions: matches,
+          );
+        })
+        .where((month) => _searchQuery.isEmpty || month.transactions.isNotEmpty)
+        .toList();
     if (monthlyHistory.isEmpty) return _buildEmptyState(context);
     return ListView.builder(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.symmetric(horizontal: Responsive.padding(context)),
       itemCount: monthlyHistory.length,
       itemBuilder: (context, index) {
@@ -139,41 +224,52 @@ class _HistoryPageState extends State<HistoryPage> {
         ChoiceChip(
           label: const Text('All'),
           selected: _filter == null,
-          onSelected: (_) => setState(() {
-            _filter = null;
-            _visibleCount = _pageSize;
-          }),
+          onSelected: (_) {
+            FocusScope.of(context).unfocus();
+            setState(() {
+              _filter = null;
+              _visibleCount = _pageSize;
+            });
+          },
         ),
         ChoiceChip(
           label: const Text('Expense'),
           selected: _filter == TransactionType.expense,
-          onSelected: (_) => setState(() {
-            _filter = TransactionType.expense;
-            _visibleCount = _pageSize;
-          }),
+          onSelected: (_) {
+            FocusScope.of(context).unfocus();
+            setState(() {
+              _filter = TransactionType.expense;
+              _visibleCount = _pageSize;
+            });
+          },
         ),
         ChoiceChip(
           label: const Text('Income'),
           selected: _filter == TransactionType.income,
-          onSelected: (_) => setState(() {
-            _filter = TransactionType.income;
-            _visibleCount = _pageSize;
-          }),
+          onSelected: (_) {
+            FocusScope.of(context).unfocus();
+            setState(() {
+              _filter = TransactionType.income;
+              _visibleCount = _pageSize;
+            });
+          },
         ),
       ],
     );
   }
 
   Widget _buildMonthCard(BuildContext context, PeriodSummary data) {
-    final filteredTransactions = _filter == null
-        ? data.transactions
-        : data.transactions.where((t) => t.type == _filter).toList();
+    final monthLabel = DateFormat('MMMM yy').format(data.range.start);
+    final filteredTransactions = data.transactions.where(_matchesTransaction).toList();
 
     return Card(
       margin: EdgeInsets.only(bottom: Responsive.spacing(context)),
       child: ExpansionTile(
+        subtitle: _searchQuery.isEmpty
+            ? null
+            : Text('${filteredTransactions.length} matches • Totals for search results'),
         title: Text(
-          data.label,
+          monthLabel,
           style: Theme.of(context).textTheme.titleLarge,
         ),
         children: [
@@ -187,11 +283,11 @@ class _HistoryPageState extends State<HistoryPage> {
                 _buildSummaryRow(context, 'Net Savings', data.netSavings, isRemaining: true),
                 SizedBox(height: Responsive.spacing(context)),
                 if (_filter != TransactionType.income) ...[
-                  _buildCategoryBreakdown(context, 'Expense Categories', data.expenseCategoryTotals),
+                  _buildCategoryBreakdown(context, 'Expense Categories', data.expenseCategoryTotals, type: TransactionType.expense),
                   SizedBox(height: Responsive.spacing(context)),
                 ],
                 if (_filter != TransactionType.expense) ...[
-                  _buildCategoryBreakdown(context, 'Income Categories', data.incomeCategoryTotals),
+                  _buildCategoryBreakdown(context, 'Income Categories', data.incomeCategoryTotals, type: TransactionType.income),
                   SizedBox(height: Responsive.spacing(context)),
                 ],
                 SizedBox(
@@ -202,17 +298,17 @@ class _HistoryPageState extends State<HistoryPage> {
                         context,
                         MaterialPageRoute(
                           builder: (context) => TransactionsListScreen(
-                            periodLabel: data.label,
+                            periodLabel: monthLabel,
                             transactions: filteredTransactions,
                           ),
                         ),
                       );
                     },
                     icon: const Icon(Icons.list_alt),
-                    label: const Text('View All Transactions'),
+                    label: Text(_searchQuery.isEmpty ? 'View All Transactions' : 'View Matching Transactions'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.accentColor,
-                      foregroundColor: Colors.white,
+                      foregroundColor: AppTheme.primaryColor,
                       padding: EdgeInsets.symmetric(
                         vertical: Responsive.padding(context),
                       ),
@@ -270,8 +366,9 @@ class _HistoryPageState extends State<HistoryPage> {
   Widget _buildCategoryBreakdown(
     BuildContext context,
     String title,
-    Map<String, double> categoryTotals,
-  ) {
+    Map<String, double> categoryTotals, {
+    required TransactionType type,
+  }) {
     if (categoryTotals.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -300,7 +397,9 @@ class _HistoryPageState extends State<HistoryPage> {
                     decimalDigits: 0,
                   ).format(entry.value),
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppTheme.accentColor,
+                        color: type == TransactionType.expense
+                            ? AppTheme.errorColor
+                            : AppTheme.accentColor,
                         fontWeight: FontWeight.bold,
                       ),
                 ),
@@ -324,12 +423,14 @@ class _HistoryPageState extends State<HistoryPage> {
           ),
           SizedBox(height: Responsive.spacing(context)),
           Text(
-            'No historical data available',
+            _searchQuery.isEmpty ? 'No historical data available' : 'No matching transactions',
             style: Theme.of(context).textTheme.titleLarge,
           ),
           SizedBox(height: Responsive.smallSpacing(context)),
           Text(
-            'Start adding transactions to see your history',
+            _searchQuery.isEmpty
+                ? 'Start adding transactions to see your history'
+                : 'Try another search or change the transaction filter.',
             style: Theme.of(context).textTheme.bodyLarge,
           ),
         ],

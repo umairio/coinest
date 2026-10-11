@@ -6,6 +6,7 @@ import '../providers/finance_provider.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
 import 'add_transaction_page.dart';
+import 'add_ledger_entry_page.dart';
 import 'widgets/transaction_tile.dart';
 
 class ContactLedgerDetailPage extends StatelessWidget {
@@ -39,7 +40,17 @@ class ContactLedgerDetailPage extends StatelessWidget {
           appBar: AppBar(
             title: Text(contact),
             backgroundColor: AppTheme.accentColor,
-            foregroundColor: Colors.white,
+            foregroundColor: AppTheme.primaryColor,
+          ),
+          floatingActionButton: FloatingActionButton.extended(
+            tooltip: 'Add ledger entry for $contact',
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => AddLedgerEntryPage(initialContact: contact),
+              ),
+            ),
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Add entry'),
           ),
           body: Column(
             children: [
@@ -79,8 +90,12 @@ class ContactLedgerDetailPage extends StatelessWidget {
                         ),
                       )
                     : ListView.builder(
-                        padding: EdgeInsets.symmetric(
-                            horizontal: Responsive.padding(context)),
+                        padding: EdgeInsets.fromLTRB(
+                          Responsive.padding(context),
+                          0,
+                          Responsive.padding(context),
+                          88,
+                        ),
                         itemCount: transactions.length,
                         itemBuilder: (context, index) {
                           final tx = transactions[index];

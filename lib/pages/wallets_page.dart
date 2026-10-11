@@ -18,7 +18,7 @@ class WalletsPage extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Wallets'),
         backgroundColor: AppTheme.accentColor,
-        foregroundColor: Colors.white,
+        foregroundColor: AppTheme.primaryColor,
       ),
       body: Consumer2<FinanceProvider, WalletProvider>(
         builder: (context, financeProvider, walletProvider, child) {
@@ -65,7 +65,7 @@ class WalletsPage extends StatelessWidget {
           return FloatingActionButton(
             onPressed: () => _showWalletDialog(context, provider),
             backgroundColor: AppTheme.accentColor,
-            child: const Icon(Icons.add, color: Colors.white),
+            child: const Icon(Icons.add, color: AppTheme.primaryColor),
           );
         },
       ),

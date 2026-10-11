@@ -77,18 +77,43 @@ class LedgerPage extends StatelessWidget {
                           return Card(
                             margin: EdgeInsets.only(bottom: Responsive.spacing(context)),
                             child: ListTile(
-                              title: Text(summary.contact),
-                              subtitle: Text(label),
-                              trailing: Text(
-                                NumberFormat.currency(
-                                  symbol: 'Rs. ',
-                                  locale: 'en_PK',
-                                  decimalDigits: 0,
-                                ).format(balance.abs()),
-                                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                      color: color,
-                                      fontWeight: FontWeight.bold,
+                              leading: CircleAvatar(
+                                backgroundColor: color.withValues(alpha: 0.12),
+                                child: Icon(
+                                  balance > 0
+                                      ? Icons.south_west_rounded
+                                      : balance < 0
+                                          ? Icons.north_east_rounded
+                                          : Icons.check_rounded,
+                                  color: color,
+                                  size: 20,
+                                ),
+                              ),
+                              title: Text(
+                                summary.contact,
+                                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                      fontWeight: FontWeight.w600,
                                     ),
+                              ),
+                              subtitle: Text(label, style: TextStyle(color: color)),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    NumberFormat.currency(
+                                      symbol: 'Rs. ',
+                                      locale: 'en_PK',
+                                      decimalDigits: 0,
+                                    ).format(balance.abs()),
+                                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                          color: color,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  const Icon(Icons.chevron_right_rounded,
+                                      size: 20, color: AppTheme.mutedTextColor),
+                                ],
                               ),
                               onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute(
@@ -108,7 +133,7 @@ class LedgerPage extends StatelessWidget {
               MaterialPageRoute(builder: (_) => const AddLedgerEntryPage()),
             ),
             backgroundColor: AppTheme.accentColor,
-            child: const Icon(Icons.add, color: Colors.white),
+            child: const Icon(Icons.add, color: AppTheme.primaryColor),
           ),
         );
       },

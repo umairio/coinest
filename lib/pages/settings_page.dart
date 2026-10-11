@@ -307,7 +307,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       label: const Text('Export Data to CSV'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.accentColor,
-                        foregroundColor: Colors.white,
+                        foregroundColor: AppTheme.primaryColor,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -323,7 +323,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       label: const Text('Import Data from CSV'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.accentColor,
-                        foregroundColor: Colors.white,
+                        foregroundColor: AppTheme.primaryColor,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -368,7 +368,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.errorColor,
-                        foregroundColor: Colors.white,
+                        foregroundColor: AppTheme.primaryColor,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),

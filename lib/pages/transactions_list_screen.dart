@@ -103,7 +103,7 @@ class _TransactionsListScreenState extends State<TransactionsListScreen> {
       appBar: AppBar(
         title: Text('Transactions for ${widget.periodLabel}'),
         backgroundColor: AppTheme.accentColor,
-        foregroundColor: Colors.white,
+        foregroundColor: AppTheme.primaryColor,
         actions: [
           PopupMenuButton<_SortOption>(
             icon: const Icon(Icons.sort),

@@ -102,14 +102,14 @@ class _ReportsPageState extends State<ReportsPage> {
       initialDateRange:
           _customRange ?? DateTimeRange(start: now.subtract(const Duration(days: 7)), end: now),
     );
-    if (picked != null) {
-      setState(() {
-        _customRange = DateTimeRange(
-          start: picked.start,
-          end: DateTime(picked.end.year, picked.end.month, picked.end.day, 23, 59, 59),
-        );
-      });
-    }
+    if (!mounted || picked == null) return;
+    setState(() {
+      _period = ReportPeriod.custom;
+      _customRange = DateTimeRange(
+        start: picked.start,
+        end: DateTime(picked.end.year, picked.end.month, picked.end.day, 23, 59, 59),
+      );
+    });
   }
 
   @override
@@ -151,24 +151,31 @@ class _ReportsPageState extends State<ReportsPage> {
   }
 
   Widget _buildPeriodSelector(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: SegmentedButton<ReportPeriod>(
-        segments: const [
-          ButtonSegment(value: ReportPeriod.monthly, label: Text('Monthly')),
-          ButtonSegment(value: ReportPeriod.quarterly, label: Text('Quarterly')),
-          ButtonSegment(value: ReportPeriod.yearly, label: Text('Yearly')),
-          ButtonSegment(value: ReportPeriod.allTime, label: Text('All-Time')),
-          ButtonSegment(value: ReportPeriod.custom, label: Text('Custom')),
-        ],
-        selected: {_period},
-        onSelectionChanged: (selection) {
+    const periods = [
+      (value: ReportPeriod.monthly, label: 'Monthly'),
+      (value: ReportPeriod.quarterly, label: 'Quarterly'),
+      (value: ReportPeriod.yearly, label: 'Yearly'),
+      (value: ReportPeriod.allTime, label: 'All-Time'),
+      (value: ReportPeriod.custom, label: 'Custom'),
+    ];
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: periods.map((period) => ChoiceChip(
+        label: Text(period.label),
+        selected: _period == period.value,
+        onSelected: (_) {
+          if (_period == period.value) return;
+          if (period.value == ReportPeriod.custom) {
+            _pickCustomRange();
+            return;
+          }
           setState(() {
-            _period = selection.first;
+            _period = period.value;
             _anchorDate = DateTime.now();
           });
         },
-      ),
+      )).toList(),
     );
   }
 
@@ -180,7 +187,11 @@ class _ReportsPageState extends State<ReportsPage> {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         if (showChevrons)
-          IconButton(icon: const Icon(Icons.chevron_left), onPressed: () => _step(-1)),
+          IconButton(
+            tooltip: 'Previous period',
+            icon: const Icon(Icons.chevron_left),
+            onPressed: () => _step(-1),
+          ),
         Flexible(
           child: Text(
             _currentLabel(),
@@ -189,7 +200,11 @@ class _ReportsPageState extends State<ReportsPage> {
           ),
         ),
         if (showChevrons)
-          IconButton(icon: const Icon(Icons.chevron_right), onPressed: () => _step(1)),
+          IconButton(
+            tooltip: 'Next period',
+            icon: const Icon(Icons.chevron_right),
+            onPressed: () => _step(1),
+          ),
         if (_period == ReportPeriod.custom)
           TextButton.icon(
             onPressed: _pickCustomRange,

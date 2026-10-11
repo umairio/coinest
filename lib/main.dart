@@ -8,7 +8,9 @@ import 'pages/add_transaction_page.dart';
 import 'pages/history_page.dart';
 import 'pages/reports_page.dart';
 import 'pages/ledger_page.dart';
+import 'pages/settings_page.dart';
 import 'utils/theme.dart';
+import 'pages/widgets/app_bottom_navigation.dart';
 import 'services/notification_service.dart';
 
 void main() async {
@@ -55,12 +57,75 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   int _selectedIndex = 0;
 
+  static const _pageTitles = [
+    'Overview',
+    'Add transaction',
+    'History',
+    'Reports',
+    'Ledger',
+  ];
+  static const _pageDescriptions = [
+    'Your money at a glance',
+    'Record income or an expense',
+    'Review your transactions',
+    'Understand your spending',
+    'Track what you owe and are owed',
+  ];
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Expense Tracker'),
-        backgroundColor: AppTheme.primaryColor,
+        centerTitle: false,
+        automaticallyImplyLeading: false,
+        toolbarHeight: 80,
+        titleSpacing: 20,
+        title: Semantics(
+          header: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _pageTitles[_selectedIndex],
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _pageDescriptions[_selectedIndex],
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: IconButton.filledTonal(
+              tooltip: 'Settings',
+              icon: const Icon(Icons.tune_rounded, size: 22),
+              style: IconButton.styleFrom(
+                backgroundColor: AppTheme.secondaryColor,
+                foregroundColor: AppTheme.mutedTextColor,
+              ),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => Scaffold(
+                    appBar: AppBar(
+                      title: const Text('Settings'),
+                      centerTitle: false,
+                    ),
+                    body: const SettingsPage(),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       body: IndexedStack(
         index: _selectedIndex,
@@ -72,36 +137,9 @@ class _HomePageState extends State<HomePage> {
           LedgerPage(),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: AppBottomNavigation(
         selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) {
-          setState(() {
-            _selectedIndex = index;
-          });
-        },
-        backgroundColor: AppTheme.secondaryColor,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.dashboard),
-            label: 'Dashboard',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.add_circle),
-            label: 'Add',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.history),
-            label: 'History',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.bar_chart),
-            label: 'Reports',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.receipt_long),
-            label: 'Ledger',
-          ),
-        ],
+        onSelected: (index) => setState(() => _selectedIndex = index),
       ),
     );
   }

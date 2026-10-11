@@ -60,8 +60,10 @@ class TransactionTile extends StatelessWidget {
             ),
             SizedBox(width: Responsive.smallSpacing(context)),
             Flexible(
+              fit: FlexFit.tight,
               child: Text(
                 transaction.signedFormattedAmount,
+                textAlign: TextAlign.end,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: color,
                       fontWeight: FontWeight.bold,
@@ -72,7 +74,7 @@ class TransactionTile extends StatelessWidget {
             ),
             Icon(
               Icons.chevron_right,
-              size: Responsive.iconSize(context) * 0.8,
+              size: 20,
               color: AppTheme.textColor.withValues(alpha: 0.4),
             ),
           ],
