@@ -14,3 +14,8 @@ A few resources to get you started if this is your first Flutter project:
 For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE). Noncommercial use is free under its terms.
+Commercial use requires a paid license. Open a GitHub issue to ask.
