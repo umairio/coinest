@@ -16,6 +16,7 @@ import '../providers/wallet_provider.dart';
 import '../services/backup_service.dart';
 import '../services/export_service.dart';
 import '../services/notification_service.dart';
+import '../utils/app_version.dart';
 import '../utils/categories.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
@@ -547,7 +548,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   _buildInfoTile(
                     icon: Icons.info,
                     title: 'Version',
-                    trailing: '1.0.0',
+                    trailing: appVersion,
                   ),
                 ],
               ),
