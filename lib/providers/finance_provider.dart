@@ -80,6 +80,12 @@ class FinanceProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  /// Re-reads everything after a backup restore.
+  Future<void> reload() async {
+    await _loadPlannedAmounts();
+    await _loadAll();
+  }
+
   // ---- CRUD ----
 
   Future<void> addTransaction({

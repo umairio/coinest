@@ -242,6 +242,25 @@ class DatabaseHelper {
     );
   }
 
+  /// Swaps every transaction and wallet for the given ones (used by backup
+  /// restore). Runs in one database transaction, so a failure changes nothing.
+  Future<void> replaceAll(
+      List<TransactionRecord> transactions, List<Wallet> wallets) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('transactions');
+      await txn.delete('wallets');
+      final batch = txn.batch();
+      for (final t in transactions) {
+        batch.insert('transactions', t.toMap());
+      }
+      for (final w in wallets) {
+        batch.insert('wallets', w.toMap());
+      }
+      await batch.commit(noResult: true);
+    });
+  }
+
   // ---- Wallets ----
 
   Future<List<Wallet>> getAllWallets() async {

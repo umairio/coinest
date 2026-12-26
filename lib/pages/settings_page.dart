@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:csv/csv.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
@@ -10,6 +12,8 @@ import 'package:uuid/uuid.dart';
 import '../models/transaction_record.dart';
 import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
+import '../providers/wallet_provider.dart';
+import '../services/backup_service.dart';
 import '../services/export_service.dart';
 import '../services/notification_service.dart';
 import '../utils/categories.dart';
@@ -27,6 +31,7 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _isNotificationsEnabled = false;
   final _notificationService = NotificationService();
   final _exportService = ExportService();
+  final _backupService = BackupService();
 
   @override
   void initState() {
@@ -76,6 +81,78 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _exportData() async {
     final provider = Provider.of<FinanceProvider>(context, listen: false);
     await _exportService.exportToCSV(provider, context);
+  }
+
+  Future<void> _createBackup() async {
+    try {
+      final content = await _backupService
+          .createBackup(await SharedPreferences.getInstance());
+      final directory = Platform.isAndroid
+          ? Directory('/storage/emulated/0/Download')
+          : Platform.isIOS
+              ? await getApplicationDocumentsDirectory()
+              : await getDownloadsDirectory();
+      if (directory == null) throw Exception('Cannot access storage directory');
+      final stamp =
+          DateTime.now().toIso8601String().split('.').first.replaceAll(':', '-');
+      final file = File('${directory.path}/coinest_backup_$stamp.json');
+      await file.writeAsString(content);
+      _showSnack('Backup saved to: ${file.path}');
+    } catch (e) {
+      _showSnack('Error creating backup: $e', isError: true);
+    }
+  }
+
+  Future<void> _restoreBackup() async {
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+        withData: true,
+      );
+      final bytes = result?.files.first.bytes;
+      if (bytes == null || !mounted) return;
+
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Restore Backup'),
+          content: const Text(
+              'This replaces all current transactions, wallets and budgets with the backup.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              style: TextButton.styleFrom(foregroundColor: AppTheme.errorColor),
+              child: const Text('Restore'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+
+      final finance = Provider.of<FinanceProvider>(context, listen: false);
+      final wallets = Provider.of<WalletProvider>(context, listen: false);
+      final prefs = await SharedPreferences.getInstance();
+      await _backupService.restoreBackup(utf8.decode(bytes), prefs);
+      await finance.reload();
+      await wallets.reload();
+
+      final reminders =
+          prefs.getBool(BackupService.notificationsKey) ?? false;
+      if (reminders) {
+        await _notificationService.scheduleDailyReminder(finance);
+      } else {
+        await _notificationService.cancelReminder();
+      }
+      if (mounted) setState(() => _isNotificationsEnabled = reminders);
+      _showSnack('Backup restored');
+    } catch (e) {
+      _showSnack('Error restoring backup: $e', isError: true);
+    }
   }
 
   void _showSnack(String message, {bool isError = false}) {
@@ -358,6 +435,38 @@ class _SettingsPageState extends State<SettingsPage> {
                       onPressed: _importCSV,
                       icon: const Icon(Icons.upload_file),
                       label: const Text('Import Data from CSV'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.accentColor,
+                        foregroundColor: AppTheme.primaryColor,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: Responsive.spacing(context)),
+                  SizedBox(
+                    height: Responsive.buttonHeight(context),
+                    child: ElevatedButton.icon(
+                      onPressed: _createBackup,
+                      icon: const Icon(Icons.save),
+                      label: const Text('Full Backup'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.accentColor,
+                        foregroundColor: AppTheme.primaryColor,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: Responsive.spacing(context)),
+                  SizedBox(
+                    height: Responsive.buttonHeight(context),
+                    child: ElevatedButton.icon(
+                      onPressed: _restoreBackup,
+                      icon: const Icon(Icons.restore),
+                      label: const Text('Restore Backup'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.accentColor,
                         foregroundColor: AppTheme.primaryColor,

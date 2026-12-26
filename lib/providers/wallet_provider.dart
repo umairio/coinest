@@ -27,6 +27,9 @@ class WalletProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  /// Re-reads wallets after a backup restore.
+  Future<void> reload() => _loadAll();
+
   Future<void> updateBalance(String id, double balance) async {
     await _dbHelper.updateWalletBalance(id, balance);
     await _loadAll();
