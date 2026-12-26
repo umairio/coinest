@@ -197,6 +197,17 @@ class DatabaseHelper {
     return maps.map(TransactionRecord.fromMap).toList();
   }
 
+  Future<TransactionRecord?> getTransactionById(String id) async {
+    final db = await database;
+    final maps = await db.query(
+      'transactions',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    return maps.isEmpty ? null : TransactionRecord.fromMap(maps.single);
+  }
+
   Future<List<TransactionRecord>> getTransactionsByMonth(DateTime month) async {
     final db = await database;
     final startOfMonth = DateTime(month.year, month.month, 1);

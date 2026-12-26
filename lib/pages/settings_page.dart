@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:csv/csv.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -105,30 +107,43 @@ class _SettingsPageState extends State<SettingsPage> {
         return;
       }
 
-      final csvString = String.fromCharCodes(bytes);
-      final lines = csvString.split('\n').where((l) => l.trim().isNotEmpty).toList();
-      if (lines.length < 2) {
+      final csvString = utf8.decode(bytes).replaceFirst('\uFEFF', '');
+      // Parse the whole document so quoted commas and multiline notes survive
+      // a round trip. Both old LF exports and CRLF CSV files are supported.
+      final rows = const CsvToListConverter(shouldParseNumbers: false)
+          .convert(
+            csvString,
+            eol: csvString.split('\n').first.endsWith('\r') ? '\r\n' : '\n',
+          )
+          .where((row) => row.any((cell) => cell.toString().trim().isNotEmpty))
+          .toList();
+      if (rows.length < 2) {
         throw Exception('Invalid CSV format: file is empty or has no data');
       }
 
-      final header = const CsvToListConverter()
-          .convert(lines[0])[0]
-          .map((c) => c.toString().trim().toLowerCase())
-          .toList();
+      final header =
+          rows.first.map((c) => c.toString().trim().toLowerCase()).toList();
       final typeIdx = header.indexOf('type');
       final dateIdx = header.indexOf('date');
       final amountIdx = header.indexOf('amount');
       final categoryIdx = header.indexOf('category');
       final descIdx = header.indexOf('description');
+      final idIdx = header.indexOf('id');
+      final contactIdx = header.indexOf('contact');
+      final cashIdx = header.indexOf('countsascash');
+      final walletIdx = header.indexOf('walletid');
       final requiredIdx = [typeIdx, dateIdx, amountIdx, categoryIdx];
       if (requiredIdx.contains(-1)) {
-        throw Exception('CSV must have Type, Date, Amount, and Category columns');
+        throw Exception(
+            'CSV must have Type, Date, Amount, and Category columns');
       }
       final maxRequiredIdx = requiredIdx.reduce((a, b) => a > b ? a : b);
 
       final prefs = await SharedPreferences.getInstance();
-      final existingCustomExpense = prefs.getStringList(Categories.customExpenseCategoriesKey) ?? [];
-      final existingCustomIncome = prefs.getStringList(Categories.customIncomeCategoriesKey) ?? [];
+      final existingCustomExpense =
+          prefs.getStringList(Categories.customExpenseCategoriesKey) ?? [];
+      final existingCustomIncome =
+          prefs.getStringList(Categories.customIncomeCategoriesKey) ?? [];
       final newExpenseCats = <String>{};
       final newIncomeCats = <String>{};
 
@@ -137,18 +152,20 @@ class _SettingsPageState extends State<SettingsPage> {
       // categories are spread LAST so they always win the casing even if an
       // earlier (pre-fix) import already saved a wrongly-cased custom entry.
       final expenseCanonical = <String, String>{
-        for (final c in [...existingCustomExpense, ...Categories.expense]) c.toLowerCase(): c,
+        for (final c in [...existingCustomExpense, ...Categories.expense])
+          c.toLowerCase(): c,
       };
       final incomeCanonical = <String, String>{
-        for (final c in [...existingCustomIncome, ...Categories.income]) c.toLowerCase(): c,
+        for (final c in [...existingCustomIncome, ...Categories.income])
+          c.toLowerCase(): c,
       };
 
       const uuid = Uuid();
       final parsed = <TransactionRecord>[];
       var skipped = 0;
 
-      for (var i = 1; i < lines.length; i++) {
-        final row = const CsvToListConverter().convert(lines[i])[0];
+      for (var i = 1; i < rows.length; i++) {
+        final row = rows[i];
         if (row.length <= maxRequiredIdx) {
           skipped++;
           continue;
@@ -184,28 +201,48 @@ class _SettingsPageState extends State<SettingsPage> {
 
         var category = row[categoryIdx].toString().trim();
         if (category.isEmpty) category = 'Other';
-        final canonical =
-            (type == TransactionType.expense ? expenseCanonical : incomeCanonical)[category.toLowerCase()];
+        final canonical = (type == TransactionType.expense
+            ? expenseCanonical
+            : incomeCanonical)[category.toLowerCase()];
         if (canonical != null) category = canonical;
 
-        final description =
-            (descIdx != -1 && row.length > descIdx) ? row[descIdx].toString().trim() : '';
+        final description = (descIdx != -1 && row.length > descIdx)
+            ? row[descIdx].toString().trim()
+            : '';
+
+        String? optionalValue(int index) {
+          if (index < 0 || row.length <= index) return null;
+          final value = row[index].toString().trim();
+          return value.isEmpty ? null : value;
+        }
+
+        final cashValue = optionalValue(cashIdx)?.toLowerCase();
+        if (cashValue != null &&
+            !['0', '1', 'false', 'true'].contains(cashValue)) {
+          skipped++;
+          continue;
+        }
 
         parsed.add(TransactionRecord(
-          id: uuid.v4(),
+          id: optionalValue(idIdx) ?? uuid.v4(),
           type: type,
           category: category,
           amount: amount,
           date: date,
           description: description,
+          contact: optionalValue(contactIdx),
+          countsAsCash: cashValue != '0' && cashValue != 'false',
+          walletId: optionalValue(walletIdx),
         ));
 
         if (type == TransactionType.expense) {
-          if (!Categories.expense.contains(category) && !existingCustomExpense.contains(category)) {
+          if (!Categories.expense.contains(category) &&
+              !existingCustomExpense.contains(category)) {
             newExpenseCats.add(category);
           }
         } else {
-          if (!Categories.income.contains(category) && !existingCustomIncome.contains(category)) {
+          if (!Categories.income.contains(category) &&
+              !existingCustomIncome.contains(category)) {
             newIncomeCats.add(category);
           }
         }

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:csv/csv.dart';
 import 'package:path_provider/path_provider.dart';
 import '../providers/finance_provider.dart';
 import 'package:flutter/material.dart';
@@ -21,21 +22,39 @@ class ExportService {
       }
       if (directory == null) throw Exception('Cannot access storage directory');
 
-      final csvContent = StringBuffer();
-      csvContent.writeln('Type,Date,Amount,Description,Category');
-      for (var transaction in provider.allTransactions) {
-        csvContent.writeln(
-          '${transaction.type.label},'
-          '${transaction.date.toIso8601String()},'
-          '${transaction.amount},'
-          '${transaction.description.replaceAll(",", ";")},'
-          '${transaction.category}',
-        );
-      }
+      // Keep the original five columns first for older CSV consumers, and
+      // include identity and ledger metadata so importing a backup can update
+      // the same record rather than create an unrelated, contactless copy.
+      final rows = <List<dynamic>>[
+        [
+          'Type',
+          'Date',
+          'Amount',
+          'Description',
+          'Category',
+          'ID',
+          'Contact',
+          'CountsAsCash',
+          'WalletId'
+        ],
+        for (final transaction in provider.transactionsForExport)
+          [
+            transaction.type.label,
+            transaction.date.toIso8601String(),
+            transaction.amount,
+            transaction.description,
+            transaction.category,
+            transaction.id,
+            transaction.contact ?? '',
+            transaction.countsAsCash ? 1 : 0,
+            transaction.walletId ?? '',
+          ],
+      ];
+      final csvContent = const ListToCsvConverter().convert(rows);
 
       final file = File(
           '${directory.path}/finance_export_${DateTime.now().toIso8601String().split('T')[0]}.csv');
-      await file.writeAsString(csvContent.toString());
+      await file.writeAsString(csvContent);
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

@@ -142,6 +142,9 @@ class FinanceProvider with ChangeNotifier {
 
   List<TransactionRecord> get allTransactions => List.unmodifiable(_cash);
 
+  /// Backups include ledger-only entries as well as cash transactions.
+  List<TransactionRecord> get transactionsForExport => List.unmodifiable(_all);
+
   /// All-time net (all income ever recorded minus all expenses ever recorded).
   /// This is the basis for the computed "Cash in Hand" wallet: total money
   /// minus whatever's sitting in the other named wallets.

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -6,6 +7,7 @@ import '../models/transaction_record.dart';
 import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
 import '../providers/wallet_provider.dart';
+import '../services/database_helper.dart';
 import '../utils/categories.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
@@ -369,6 +371,76 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     }
   }
 
+  Future<void> _showTransactionDetails() async {
+    final opened = widget.existingTransaction;
+    if (opened == null) return;
+
+    try {
+      // Read storage directly so the details can reveal a stale screen as
+      // well as distinguish separate transactions that otherwise look alike.
+      final saved = await DatabaseHelper.instance.getTransactionById(opened.id);
+      if (!mounted) return;
+      String contactLabel(TransactionRecord transaction) {
+        final contact = transaction.contact?.trim();
+        return contact == null || contact.isEmpty ? 'Not set' : contact;
+      }
+
+      String dateLabel(TransactionRecord transaction) =>
+          DateFormat('d MMM yyyy').format(transaction.date);
+      final details = [
+        'Transaction ID: ${opened.id}',
+        'Category: ${opened.category}',
+        'Amount: ${opened.formattedAmount}',
+        if (opened.description.isNotEmpty) 'Description: ${opened.description}',
+        '',
+        'Date when opened: ${dateLabel(opened)}',
+        'Contact when opened: ${contactLabel(opened)}',
+        '',
+        if (saved == null)
+          'This transaction is no longer in the database.'
+        else ...[
+          'Saved date: ${dateLabel(saved)}',
+          'Saved contact: ${contactLabel(saved)}',
+          'Counts as real cash: ${saved.countsAsCash ? 'Yes' : 'No'}',
+          if (!DateUtils.isSameDay(opened.date, saved.date)) ...[
+            '',
+            'The saved date differs from the date shown when this entry was opened.',
+          ],
+        ],
+      ].join('\n');
+
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Transaction details'),
+          content: SingleChildScrollView(child: SelectableText(details)),
+          actions: [
+            TextButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: details));
+                if (!dialogContext.mounted) return;
+                ScaffoldMessenger.of(dialogContext).showSnackBar(
+                  const SnackBar(content: Text('Transaction details copied')),
+                );
+              },
+              icon: const Icon(Icons.copy_outlined),
+              label: const Text('Copy details'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not load transaction details')),
+      );
+    }
+  }
+
   Future<void> _confirmDelete() async {
     if (_isSaving) return;
     setState(() => _isSaving = true);
@@ -721,6 +793,11 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
       appBar: AppBar(
         title: const Text('Edit Transaction'),
         actions: [
+          IconButton(
+            onPressed: _isSaving ? null : _showTransactionDetails,
+            icon: const Icon(Icons.info_outline),
+            tooltip: 'Transaction details',
+          ),
           IconButton(
             onPressed: _isSaving ? null : _confirmDelete,
             icon: const Icon(Icons.delete_outline),
