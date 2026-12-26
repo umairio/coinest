@@ -1,4 +1,4 @@
-# expense_tracker
+# Coinest
 
 A new Flutter project.
 

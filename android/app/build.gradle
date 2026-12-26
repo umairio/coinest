@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.expense_tracker"
+    namespace = "com.example.coinest"
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
 

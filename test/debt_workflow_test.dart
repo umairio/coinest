@@ -1,14 +1,14 @@
 // Runs the actual forms and CSV export/import against an isolated SQLite DB.
 import 'dart:io';
 
-import 'package:expense_tracker/main.dart';
-import 'package:expense_tracker/pages/add_transaction_page.dart';
-import 'package:expense_tracker/pages/widgets/app_bottom_navigation.dart';
-import 'package:expense_tracker/pages/widgets/recent_transactions_list.dart';
-import 'package:expense_tracker/pages/widgets/transaction_tile.dart';
-import 'package:expense_tracker/providers/finance_provider.dart';
-import 'package:expense_tracker/providers/wallet_provider.dart';
-import 'package:expense_tracker/services/database_helper.dart';
+import 'package:coinest/main.dart';
+import 'package:coinest/pages/add_transaction_page.dart';
+import 'package:coinest/pages/widgets/app_bottom_navigation.dart';
+import 'package:coinest/pages/widgets/recent_transactions_list.dart';
+import 'package:coinest/pages/widgets/transaction_tile.dart';
+import 'package:coinest/providers/finance_provider.dart';
+import 'package:coinest/providers/wallet_provider.dart';
+import 'package:coinest/services/database_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
