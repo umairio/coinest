@@ -22,7 +22,12 @@ void main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(
-          create: (context) => FinanceProvider(prefs),
+          create: (context) {
+            final finance = FinanceProvider(prefs);
+            finance.addListener(
+                () => NotificationService().scheduleDailyReminder(finance));
+            return finance;
+          },
         ),
         ChangeNotifierProvider(
           create: (context) => WalletProvider(),

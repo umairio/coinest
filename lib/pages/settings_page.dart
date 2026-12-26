@@ -48,6 +48,11 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _toggleNotifications(bool value) async {
+    if (value && !await _notificationService.requestPermission()) {
+      _showSnack('Allow notifications for Coinest in phone settings',
+          isError: true);
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('notifications_enabled', value);
 
