@@ -7,7 +7,6 @@ import 'package:coinest/models/transaction_record.dart';
 import 'package:coinest/models/transaction_type.dart';
 import 'package:coinest/pages/add_transaction_page.dart';
 import 'package:coinest/pages/widgets/app_bottom_navigation.dart';
-import 'package:coinest/pages/widgets/recent_transactions_list.dart';
 import 'package:coinest/pages/widgets/transaction_tile.dart';
 import 'package:coinest/providers/finance_provider.dart';
 import 'package:coinest/providers/wallet_provider.dart';
@@ -111,13 +110,7 @@ void main() {
           child: const MyApp(),
         ));
         await tester.pumpAndSettle();
-        expect(
-            tester
-                .widget<RecentTransactionsList>(
-                    find.byType(RecentTransactionsList))
-                .transactions
-                .length,
-            duplicate ? 2 : 1);
+        expect(finance.currentMonthTransactions.length, duplicate ? 2 : 1);
 
         final nav = find.byType(AppBottomNavigation);
         await tester
@@ -176,14 +169,19 @@ void main() {
         await tester
             .tap(find.descendant(of: nav, matching: find.text('Dashboard')));
         await tester.pumpAndSettle();
-        final dashboard = tester.widget<RecentTransactionsList>(
-            find.byType(RecentTransactionsList));
-        expect(dashboard.transactions.map((t) => t.id),
+        final thisMonth = finance.currentMonthTransactions;
+        expect(thisMonth.map((t) => t.id),
             duplicate ? ['older-contactless-entry'] : isEmpty);
         if (duplicate) {
-          expect(dashboard.transactions.single.date, currentDate);
-          await tester.ensureVisible(find.text('Debt date reproduction'));
-          await tester.tap(find.text('Debt date reproduction'));
+          expect(thisMonth.single.date, currentDate);
+          await tester
+              .tap(find.descendant(of: nav, matching: find.text('History')));
+          await tester.pumpAndSettle();
+          final olderTile = find.byWidgetPredicate((w) =>
+              w is TransactionTile &&
+              w.transaction.id == 'older-contactless-entry');
+          await tester.ensureVisible(olderTile);
+          await tester.tap(olderTile);
           await tester.pumpAndSettle();
           final editor = tester
               .widget<AddTransactionPage>(find.byType(AddTransactionPage));
@@ -218,7 +216,7 @@ void main() {
         // ignore: avoid_print
         print(
             'CASE duplicate=$duplicate: saved ledger date=${saved.formattedDate}; '
-            'dashboard IDs=${dashboard.transactions.map((t) => t.id).toList()}');
+            'dashboard IDs=${finance.currentMonthTransactions.map((t) => t.id).toList()}');
         await tester.pumpWidget(const SizedBox.shrink());
         finance.dispose();
         wallets.dispose();

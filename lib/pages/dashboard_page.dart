@@ -4,13 +4,9 @@ import '../models/transaction_type.dart';
 import '../providers/finance_provider.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
-import 'add_transaction_page.dart';
 import 'widgets/category_progress_card.dart';
 import 'widgets/summary_card.dart';
 import 'widgets/wallets_card.dart';
-import 'widgets/search_bar_widget.dart';
-import 'widgets/recent_transactions_list.dart';
-import 'widgets/empty_state_card.dart';
 
 /// Dashboard page showing summary, charts, analytics, search, and recent transactions.
 class DashboardPage extends StatefulWidget {
@@ -20,15 +16,6 @@ class DashboardPage extends StatefulWidget {
 }
 
 class _DashboardPageState extends State<DashboardPage> {
-  final TextEditingController _searchController = TextEditingController();
-  String _searchQuery = '';
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
   Widget _buildExpenseCategoryProgress(
       BuildContext context, FinanceProvider provider) {
     final categoryTotals = provider.categoryTotalsThisMonth;
@@ -129,20 +116,9 @@ class _DashboardPageState extends State<DashboardPage> {
   Widget build(BuildContext context) {
     return Consumer<FinanceProvider>(
       builder: (context, financeProvider, child) {
-        final currentMonthTransactions =
-            financeProvider.currentMonthTransactions;
-        final filteredTransactions = _searchQuery.isEmpty
-            ? currentMonthTransactions
-            : currentMonthTransactions.where((transaction) {
-                final desc = transaction.description.toLowerCase();
-                final cat = transaction.category.toLowerCase();
-                final amt = transaction.amount.toString();
-                return desc.contains(_searchQuery) ||
-                    cat.contains(_searchQuery) ||
-                    amt.contains(_searchQuery);
-              }).toList();
         return SingleChildScrollView(
-          padding: EdgeInsets.all(Responsive.padding(context)),
+          padding: EdgeInsets.all(Responsive.padding(context)) +
+              EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -153,26 +129,6 @@ class _DashboardPageState extends State<DashboardPage> {
               _buildExpenseCategoryProgress(context, financeProvider),
               SizedBox(height: Responsive.spacing(context)),
               _buildIncomeCategoryProgress(context, financeProvider),
-              SizedBox(height: Responsive.spacing(context)),
-              SearchBarWidget(
-                controller: _searchController,
-                onChanged: (value) {
-                  setState(() {
-                    _searchQuery = value.trim().toLowerCase();
-                  });
-                },
-              ),
-              SizedBox(height: Responsive.smallSpacing(context)),
-              RecentTransactionsList(
-                transactions: filteredTransactions,
-                onTransactionTap: (transaction) => Navigator.of(context).push<TransactionEditResult>(
-                  MaterialPageRoute(
-                    builder: (_) => AddTransactionPage(existingTransaction: transaction),
-                  ),
-                ),
-                emptyState:
-                    const EmptyStateCard(message: 'No transactions found'),
-              ),
               SizedBox(height: Responsive.spacing(context)),
             ],
           ),

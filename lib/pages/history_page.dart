@@ -136,7 +136,8 @@ class _HistoryPageState extends State<HistoryPage> {
 
     return ListView.separated(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: EdgeInsets.symmetric(vertical: Responsive.smallSpacing(context)),
+      padding: EdgeInsets.symmetric(vertical: Responsive.smallSpacing(context)) +
+          EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
       itemCount: visibleCount + 1,
       separatorBuilder: (context, index) => const Divider(height: 1),
       itemBuilder: (context, index) {
@@ -208,7 +209,8 @@ class _HistoryPageState extends State<HistoryPage> {
     if (monthlyHistory.isEmpty) return _buildEmptyState(context);
     return ListView.builder(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: EdgeInsets.symmetric(horizontal: Responsive.padding(context)),
+      padding: EdgeInsets.symmetric(horizontal: Responsive.padding(context)) +
+          EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
       itemCount: monthlyHistory.length,
       itemBuilder: (context, index) {
         return _buildMonthCard(context, monthlyHistory[index]);

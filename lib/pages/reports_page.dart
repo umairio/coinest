@@ -124,7 +124,8 @@ class _ReportsPageState extends State<ReportsPage> {
             showTrends ? provider.monthlyTrendForRange(range) : const <MonthlyTrendPoint>[];
 
         return SingleChildScrollView(
-          padding: EdgeInsets.all(Responsive.padding(context)),
+          padding: EdgeInsets.all(Responsive.padding(context)) +
+              EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

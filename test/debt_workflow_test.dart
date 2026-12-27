@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:coinest/main.dart';
 import 'package:coinest/pages/add_transaction_page.dart';
 import 'package:coinest/pages/widgets/app_bottom_navigation.dart';
-import 'package:coinest/pages/widgets/recent_transactions_list.dart';
 import 'package:coinest/pages/widgets/transaction_tile.dart';
 import 'package:coinest/providers/finance_provider.dart';
 import 'package:coinest/providers/wallet_provider.dart';
@@ -156,14 +155,7 @@ void main() {
       await createDebt(tester, direction);
       final original = finance.ledgerTransactions.single;
       await tab(tester, 'Dashboard');
-      expect(
-          tester
-              .widget<RecentTransactionsList>(
-                  find.byType(RecentTransactionsList))
-              .transactions
-              .single
-              .id,
-          original.id);
+      expect(finance.currentMonthTransactions.single.id, original.id);
       await openLedgerDebt(tester);
       final previousMonthEnd =
           DateTime(DateTime.now().year, DateTime.now().month, 0);
@@ -174,12 +166,7 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tab(tester, 'Dashboard');
-      expect(
-          tester
-              .widget<RecentTransactionsList>(
-                  find.byType(RecentTransactionsList))
-              .transactions,
-          isEmpty);
+      expect(finance.currentMonthTransactions, isEmpty);
     });
   }
 
@@ -231,9 +218,9 @@ void main() {
           await tester.pageBack();
           await tester.pumpAndSettle();
           if (cash) {
-            await tab(tester, 'Dashboard');
-            await tester.ensureVisible(find.text(original.description));
-            await tester.tap(find.text(original.description));
+            await tab(tester, 'History');
+            await tester.ensureVisible(find.byType(TransactionTile));
+            await tester.tap(find.byType(TransactionTile));
             await flushIo(tester);
             final editor = tester
                 .widget<AddTransactionPage>(find.byType(AddTransactionPage));
@@ -252,12 +239,7 @@ void main() {
           await tester.pageBack();
           await tester.pumpAndSettle();
           await tab(tester, 'Dashboard');
-          expect(
-              tester
-                  .widget<RecentTransactionsList>(
-                      find.byType(RecentTransactionsList))
-                  .transactions,
-              isEmpty);
+          expect(finance.currentMonthTransactions, isEmpty);
         },
       );
     }

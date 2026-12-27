@@ -62,7 +62,8 @@ class LedgerPage extends StatelessWidget {
                     : ListView.builder(
                         padding: EdgeInsets.symmetric(
                           horizontal: Responsive.padding(context),
-                        ),
+                        ) +
+          EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
                         itemCount: summaries.length,
                         itemBuilder: (context, index) {
                           final summary = summaries[index];
@@ -128,12 +129,17 @@ class LedgerPage extends StatelessWidget {
               ),
             ],
           ),
-          floatingActionButton: FloatingActionButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const AddLedgerEntryPage()),
+          // Lifted above the navigation bar, which the page scrolls behind.
+          floatingActionButton: Padding(
+            padding: EdgeInsets.only(
+                bottom: MediaQuery.paddingOf(context).bottom),
+            child: FloatingActionButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AddLedgerEntryPage()),
+              ),
+              backgroundColor: AppTheme.accentColor,
+              child: const Icon(Icons.add, color: AppTheme.primaryColor),
             ),
-            backgroundColor: AppTheme.accentColor,
-            child: const Icon(Icons.add, color: AppTheme.primaryColor),
           ),
         );
       },

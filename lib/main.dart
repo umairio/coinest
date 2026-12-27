@@ -64,22 +64,24 @@ class _HomePageState extends State<HomePage> {
 
   static const _pageTitles = [
     'Overview',
-    'Add transaction',
     'History',
-    'Reports',
+    'Add transaction',
     'Ledger',
+    'Reports',
   ];
   static const _pageDescriptions = [
     'Your money at a glance',
-    'Record income or an expense',
     'Review your transactions',
-    'Understand your spending',
+    'Record income or an expense',
     'Track what you owe and are owed',
+    'Understand your spending',
   ];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // Pages scroll behind the glass navigation bar.
+      extendBody: true,
       appBar: AppBar(
         centerTitle: false,
         automaticallyImplyLeading: false,
@@ -136,10 +138,10 @@ class _HomePageState extends State<HomePage> {
         index: _selectedIndex,
         children: const [
           DashboardPage(),
-          AddTransactionPage(),
           HistoryPage(),
-          ReportsPage(),
+          AddTransactionPage(),
           LedgerPage(),
+          ReportsPage(),
         ],
       ),
       bottomNavigationBar: AppBottomNavigation(
