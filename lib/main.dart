@@ -16,6 +16,7 @@ import 'services/notification_service.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
+  ThemeSettings.instance.load(prefs);
   await NotificationService().initialize();
 
   runApp(
@@ -38,15 +39,47 @@ void main() async {
   );
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  final _settings = ThemeSettings.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    AppTheme.palette = _settings.palette;
+    _settings.addListener(_applyTheme);
+  }
+
+  @override
+  void dispose() {
+    _settings.removeListener(_applyTheme);
+    super.dispose();
+  }
+
+  void _applyTheme() {
+    AppTheme.palette = _settings.palette;
+    // Colours are read straight from AppTheme, so every widget has to rebuild,
+    // including const ones. This keeps the open screen and what is typed in it.
+    void rebuild(Element element) {
+      element.markNeedsBuild();
+      element.visitChildren(rebuild);
+    }
+
+    rebuild(context as Element);
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Coinest',
-      theme: AppTheme.darkTheme,
+      theme: AppTheme.data,
       home: const HomePage(),
     );
   }

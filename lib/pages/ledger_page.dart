@@ -61,22 +61,26 @@ class LedgerPage extends StatelessWidget {
                     ? _buildEmptyState(context)
                     : ListView.builder(
                         padding: EdgeInsets.symmetric(
-                          horizontal: Responsive.padding(context),
-                        ) +
-          EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+                              horizontal: Responsive.padding(context),
+                            ) +
+                            EdgeInsets.only(
+                                bottom: MediaQuery.paddingOf(context).bottom),
                         itemCount: summaries.length,
                         itemBuilder: (context, index) {
                           final summary = summaries[index];
                           final balance = summary.netReceivable;
                           final color = balance > 0
                               ? AppTheme.accentColor
-                              : (balance < 0 ? AppTheme.errorColor : AppTheme.textColor);
+                              : (balance < 0
+                                  ? AppTheme.errorColor
+                                  : AppTheme.textColor);
                           final label = balance > 0
                               ? 'Owes you'
                               : (balance < 0 ? 'You owe' : 'Settled');
 
                           return Card(
-                            margin: EdgeInsets.only(bottom: Responsive.spacing(context)),
+                            margin: EdgeInsets.only(
+                                bottom: Responsive.spacing(context)),
                             child: ListTile(
                               leading: CircleAvatar(
                                 backgroundColor: color.withValues(alpha: 0.12),
@@ -92,11 +96,15 @@ class LedgerPage extends StatelessWidget {
                               ),
                               title: Text(
                                 summary.contact,
-                                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyLarge
+                                    ?.copyWith(
                                       fontWeight: FontWeight.w600,
                                     ),
                               ),
-                              subtitle: Text(label, style: TextStyle(color: color)),
+                              subtitle:
+                                  Text(label, style: TextStyle(color: color)),
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -106,20 +114,23 @@ class LedgerPage extends StatelessWidget {
                                       locale: 'en_PK',
                                       decimalDigits: 0,
                                     ).format(balance.abs()),
-                                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyLarge
+                                        ?.copyWith(
                                           color: color,
                                           fontWeight: FontWeight.bold,
                                         ),
                                   ),
                                   const SizedBox(width: 4),
-                                  const Icon(Icons.chevron_right_rounded,
+                                  Icon(Icons.chevron_right_rounded,
                                       size: 20, color: AppTheme.mutedTextColor),
                                 ],
                               ),
                               onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute(
-                                  builder: (_) =>
-                                      ContactLedgerDetailPage(contact: summary.contact),
+                                  builder: (_) => ContactLedgerDetailPage(
+                                      contact: summary.contact),
                                 ),
                               ),
                             ),
@@ -131,14 +142,14 @@ class LedgerPage extends StatelessWidget {
           ),
           // Lifted above the navigation bar, which the page scrolls behind.
           floatingActionButton: Padding(
-            padding: EdgeInsets.only(
-                bottom: MediaQuery.paddingOf(context).bottom),
+            padding:
+                EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
             child: FloatingActionButton(
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const AddLedgerEntryPage()),
               ),
               backgroundColor: AppTheme.accentColor,
-              child: const Icon(Icons.add, color: AppTheme.primaryColor),
+              child: Icon(Icons.add, color: AppTheme.primaryColor),
             ),
           ),
         );
@@ -203,7 +214,10 @@ class _TotalTile extends StatelessWidget {
               const SizedBox(width: 4),
               Text(
                 label,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: color),
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: color),
               ),
             ],
           ),

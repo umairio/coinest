@@ -79,7 +79,7 @@ class _WalletsCardState extends State<WalletsCard> {
                         ),
                 ),
                 SizedBox(height: Responsive.spacing(context)),
-                const Divider(color: AppTheme.accentColor),
+                Divider(color: AppTheme.accentColor),
                 _CashInHandRow(amount: cashInHand),
               ],
             ),
@@ -270,8 +270,8 @@ class _WalletDetailRow extends StatelessWidget {
           InkWell(
             onTap: onBack,
             borderRadius: BorderRadius.circular(24),
-            child: const Padding(
-              padding: EdgeInsets.all(8),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
               child:
                   Icon(Icons.arrow_back, size: 32, color: AppTheme.textColor),
             ),

@@ -65,7 +65,7 @@ class WalletsPage extends StatelessWidget {
           return FloatingActionButton(
             onPressed: () => _showWalletDialog(context, provider),
             backgroundColor: AppTheme.accentColor,
-            child: const Icon(Icons.add, color: AppTheme.primaryColor),
+            child: Icon(Icons.add, color: AppTheme.primaryColor),
           );
         },
       ),
@@ -321,7 +321,7 @@ class _WalletTotalsCard extends StatelessWidget {
               amount: currency.format(walletTotal),
               color: AppTheme.accentColor,
             ),
-            const Divider(color: AppTheme.accentColor),
+            Divider(color: AppTheme.accentColor),
             _AmountRow(
               label: 'Cash in Hand',
               amount: currency.format(cashInHand),

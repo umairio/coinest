@@ -54,7 +54,7 @@ class NotificationService {
     tz.setLocalLocation(tz.getLocation('Asia/Karachi'));
 
     await _notifications.initialize(const InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      android: AndroidInitializationSettings('@drawable/ic_stat_coin'),
       iOS: DarwinInitializationSettings(),
     ));
   }

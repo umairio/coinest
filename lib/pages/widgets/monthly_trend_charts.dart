@@ -218,8 +218,8 @@ class SavingsTrendCard extends StatelessWidget {
                                       final p = points[group.x.toInt()];
                                       return BarTooltipItem(
                                         '${_monthLabel(p, sameYear)}\nRs ${p.netSavings.toStringAsFixed(0)}',
-                                        const TextStyle(
-                                            color: Colors.white,
+                                        TextStyle(
+                                            color: AppTheme.textColor,
                                             fontWeight: FontWeight.bold),
                                       );
                                     },
@@ -389,8 +389,8 @@ class BalanceTrendCard extends StatelessWidget {
                                       final p = points[i];
                                       return LineTooltipItem(
                                         '${_monthLabel(p, sameYear)}\nRs ${p.cumulativeBalance.toStringAsFixed(0)}',
-                                        const TextStyle(
-                                            color: Colors.white,
+                                        TextStyle(
+                                            color: AppTheme.textColor,
                                             fontWeight: FontWeight.bold),
                                       );
                                     }).toList(),

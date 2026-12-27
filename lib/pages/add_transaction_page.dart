@@ -362,7 +362,8 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     TransactionRecord? previous,
   }) async {
     if (previous?.walletId != null && previous!.countsAsCash) {
-      final reverseDelta = previous.isIncome ? -previous.amount : previous.amount;
+      final reverseDelta =
+          previous.isIncome ? -previous.amount : previous.amount;
       await _bumpWallet(previous.walletId!, reverseDelta);
     }
     if (_selectedWalletId != null && countsAsCash) {
@@ -473,7 +474,8 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     final existing = widget.existingTransaction!;
     final id = existing.id;
     if (existing.walletId != null && existing.countsAsCash) {
-      final reverseDelta = existing.isIncome ? -existing.amount : existing.amount;
+      final reverseDelta =
+          existing.isIncome ? -existing.amount : existing.amount;
       await _bumpWallet(existing.walletId!, reverseDelta);
     }
     await provider.deleteTransaction(id);
@@ -515,7 +517,9 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    _isEditing ? 'Transaction type' : 'What would you like to add?',
+                    _isEditing
+                        ? 'Transaction type'
+                        : 'What would you like to add?',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   SizedBox(height: Responsive.spacing(context)),
@@ -548,7 +552,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                     child: InputDecorator(
                       decoration: InputDecoration(
                         labelText: 'Date',
-                        labelStyle: const TextStyle(color: AppTheme.textColor),
+                        labelStyle: TextStyle(color: AppTheme.textColor),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -558,9 +562,9 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                         children: [
                           Text(
                             DateFormat('EEE, d MMM yyyy').format(_selectedDate),
-                            style: const TextStyle(color: AppTheme.textColor),
+                            style: TextStyle(color: AppTheme.textColor),
                           ),
-                          const Icon(
+                          Icon(
                             Icons.calendar_today,
                             color: AppTheme.accentColor,
                           ),
@@ -575,12 +579,14 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                       ChoiceChip(
                         label: const Text('Today'),
                         selected: DateUtils.isSameDay(_selectedDate, today),
-                        onSelected: (_) => setState(() => _selectedDate = today),
+                        onSelected: (_) =>
+                            setState(() => _selectedDate = today),
                       ),
                       ChoiceChip(
                         label: const Text('Yesterday'),
                         selected: DateUtils.isSameDay(_selectedDate, yesterday),
-                        onSelected: (_) => setState(() => _selectedDate = yesterday),
+                        onSelected: (_) =>
+                            setState(() => _selectedDate = yesterday),
                       ),
                     ],
                   ),
@@ -589,9 +595,9 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                     controller: _amountController,
                     decoration: InputDecoration(
                       labelText: 'Amount',
-                      labelStyle: const TextStyle(color: AppTheme.textColor),
+                      labelStyle: TextStyle(color: AppTheme.textColor),
                       prefixText: 'Rs. ',
-                      prefixStyle: const TextStyle(color: AppTheme.textColor),
+                      prefixStyle: TextStyle(color: AppTheme.textColor),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -602,11 +608,10 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide:
-                            const BorderSide(color: AppTheme.accentColor),
+                        borderSide: BorderSide(color: AppTheme.accentColor),
                       ),
                     ),
-                    style: const TextStyle(color: AppTheme.textColor),
+                    style: TextStyle(color: AppTheme.textColor),
                     keyboardType: TextInputType.number,
                     validator: (value) {
                       if (value == null || value.isEmpty) {
@@ -623,7 +628,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                     controller: _descriptionController,
                     decoration: InputDecoration(
                       labelText: 'Description (optional)',
-                      labelStyle: const TextStyle(color: AppTheme.textColor),
+                      labelStyle: TextStyle(color: AppTheme.textColor),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -634,11 +639,10 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide:
-                            const BorderSide(color: AppTheme.accentColor),
+                        borderSide: BorderSide(color: AppTheme.accentColor),
                       ),
                     ),
-                    style: const TextStyle(color: AppTheme.textColor),
+                    style: TextStyle(color: AppTheme.textColor),
                   ),
                   SizedBox(height: Responsive.spacing(context)),
                   Row(
@@ -646,14 +650,13 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                       Expanded(
                         child: DropdownButtonFormField<String>(
                           initialValue: _selectedCategory,
-                          hint: const Text(
+                          hint: Text(
                             'Select category',
                             style: TextStyle(color: AppTheme.textColor),
                           ),
                           decoration: InputDecoration(
                             labelText: 'Category',
-                            labelStyle:
-                                const TextStyle(color: AppTheme.textColor),
+                            labelStyle: TextStyle(color: AppTheme.textColor),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
@@ -664,8 +667,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                               value: category,
                               child: Text(
                                 category,
-                                style:
-                                    const TextStyle(color: AppTheme.textColor),
+                                style: TextStyle(color: AppTheme.textColor),
                               ),
                             );
                           }).toList(),
@@ -740,13 +742,12 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                           focusNode: focusNode,
                           decoration: InputDecoration(
                             labelText: 'Contact',
-                            labelStyle:
-                                const TextStyle(color: AppTheme.textColor),
+                            labelStyle: TextStyle(color: AppTheme.textColor),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          style: const TextStyle(color: AppTheme.textColor),
+                          style: TextStyle(color: AppTheme.textColor),
                           onChanged: (value) => _contactController.text = value,
                           validator: (value) {
                             if (_isDebtCategory &&
@@ -764,7 +765,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                         _countsAsCash = value ?? true;
                         if (!_countsAsCash) _selectedWalletId = null;
                       }),
-                      title: const Text(
+                      title: Text(
                         'Counts as real cash',
                         style: TextStyle(color: AppTheme.textColor),
                       ),
@@ -820,9 +821,9 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
         Responsive.smallSpacing(context) +
             MediaQuery.of(context).padding.bottom,
       ),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppTheme.secondaryColor,
-        boxShadow: [
+        boxShadow: const [
           BoxShadow(
               color: Colors.black26, blurRadius: 8, offset: Offset(0, -2)),
         ],

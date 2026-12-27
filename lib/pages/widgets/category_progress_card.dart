@@ -69,7 +69,8 @@ class CategoryProgressCard extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(totalLabel!, style: Theme.of(context).textTheme.bodyLarge),
+                  Text(totalLabel!,
+                      style: Theme.of(context).textTheme.bodyLarge),
                   Text(
                     NumberFormat.currency(
                       symbol: 'Rs. ',
@@ -87,8 +88,10 @@ class CategoryProgressCard extends StatelessWidget {
             ],
             if (rows.isEmpty)
               Padding(
-                padding: EdgeInsets.symmetric(vertical: Responsive.smallSpacing(context)),
-                child: Text(emptyMessage, style: Theme.of(context).textTheme.bodyMedium),
+                padding: EdgeInsets.symmetric(
+                    vertical: Responsive.smallSpacing(context)),
+                child: Text(emptyMessage,
+                    style: Theme.of(context).textTheme.bodyMedium),
               ),
             if (rows.isNotEmpty) SizedBox(height: Responsive.spacing(context)),
             ...rows.map((row) {
@@ -110,7 +113,10 @@ class CategoryProgressCard extends StatelessWidget {
                               locale: 'en_PK',
                               decimalDigits: 0,
                             ).format(row.amount),
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(
                                   fontWeight: FontWeight.bold,
                                   color: row.color,
                                 ),
@@ -119,7 +125,7 @@ class CategoryProgressCard extends StatelessWidget {
                             SizedBox(width: Responsive.smallSpacing(context)),
                             InkWell(
                               onTap: row.onEdit,
-                              child: const Icon(
+                              child: Icon(
                                 Icons.edit,
                                 size: 16,
                                 color: AppTheme.accentColor,

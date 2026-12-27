@@ -240,8 +240,7 @@ class _AddLedgerEntryPageState extends State<AddLedgerEntryPage> {
                     children: [
                       Text(
                           '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}'),
-                      const Icon(Icons.calendar_today,
-                          color: AppTheme.accentColor),
+                      Icon(Icons.calendar_today, color: AppTheme.accentColor),
                     ],
                   ),
                 ),

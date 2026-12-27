@@ -48,7 +48,7 @@ class PieChartCard extends StatelessWidget {
     BuildContext context,
     Map<String, double> categoryTotals,
   ) {
-    const colors = AppTheme.chartColors;
+    final colors = AppTheme.chartColors;
     final total =
         categoryTotals.values.fold(0.0, (sum, amount) => sum + amount);
     return categoryTotals.entries.map((entry) {
@@ -75,7 +75,7 @@ class PieChartLegend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const colors = AppTheme.chartColors;
+    final colors = AppTheme.chartColors;
     return Wrap(
       spacing: Responsive.spacing(context),
       runSpacing: Responsive.smallSpacing(context),

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/transaction_record.dart';
 import '../models/wallet.dart';
 import '../utils/categories.dart';
+import '../utils/theme.dart';
 import 'database_helper.dart';
 
 /// Full backup of everything the app stores, as one JSON document. CSV export
@@ -17,6 +18,7 @@ class BackupService {
   static const _stringKeys = [
     'budget_expense_categories',
     'budget_income_categories',
+    ThemeSettings.themeKey,
   ];
   static const _listKeys = [
     Categories.customExpenseCategoriesKey,

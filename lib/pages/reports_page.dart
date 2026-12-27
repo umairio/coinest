@@ -36,7 +36,9 @@ class _ReportsPageState extends State<ReportsPage> {
   }
 
   DateTimeRange _yearRangeFor(DateTime anchor) {
-    return DateTimeRange(start: DateTime(anchor.year, 1, 1), end: DateTime(anchor.year, 12, 31, 23, 59, 59));
+    return DateTimeRange(
+        start: DateTime(anchor.year, 1, 1),
+        end: DateTime(anchor.year, 12, 31, 23, 59, 59));
   }
 
   DateTimeRange _currentRange(FinanceProvider provider) {
@@ -73,18 +75,20 @@ class _ReportsPageState extends State<ReportsPage> {
     }
   }
 
-
   void _step(int direction) {
     setState(() {
       switch (_period) {
         case ReportPeriod.monthly:
-          _anchorDate = DateTime(_anchorDate.year, _anchorDate.month + direction, 1);
+          _anchorDate =
+              DateTime(_anchorDate.year, _anchorDate.month + direction, 1);
           break;
         case ReportPeriod.quarterly:
-          _anchorDate = DateTime(_anchorDate.year, _anchorDate.month + direction * 3, 1);
+          _anchorDate =
+              DateTime(_anchorDate.year, _anchorDate.month + direction * 3, 1);
           break;
         case ReportPeriod.yearly:
-          _anchorDate = DateTime(_anchorDate.year + direction, _anchorDate.month, 1);
+          _anchorDate =
+              DateTime(_anchorDate.year + direction, _anchorDate.month, 1);
           break;
         case ReportPeriod.allTime:
         case ReportPeriod.custom:
@@ -99,15 +103,16 @@ class _ReportsPageState extends State<ReportsPage> {
       context: context,
       firstDate: DateTime(2000),
       lastDate: now,
-      initialDateRange:
-          _customRange ?? DateTimeRange(start: now.subtract(const Duration(days: 7)), end: now),
+      initialDateRange: _customRange ??
+          DateTimeRange(start: now.subtract(const Duration(days: 7)), end: now),
     );
     if (!mounted || picked == null) return;
     setState(() {
       _period = ReportPeriod.custom;
       _customRange = DateTimeRange(
         start: picked.start,
-        end: DateTime(picked.end.year, picked.end.month, picked.end.day, 23, 59, 59),
+        end: DateTime(
+            picked.end.year, picked.end.month, picked.end.day, 23, 59, 59),
       );
     });
   }
@@ -120,8 +125,9 @@ class _ReportsPageState extends State<ReportsPage> {
         final label = _currentLabel();
         final summary = provider.summarizeRange(range, label: label);
         final showTrends = _period != ReportPeriod.monthly;
-        final trendPoints =
-            showTrends ? provider.monthlyTrendForRange(range) : const <MonthlyTrendPoint>[];
+        final trendPoints = showTrends
+            ? provider.monthlyTrendForRange(range)
+            : const <MonthlyTrendPoint>[];
 
         return SingleChildScrollView(
           padding: EdgeInsets.all(Responsive.padding(context)) +
@@ -162,21 +168,23 @@ class _ReportsPageState extends State<ReportsPage> {
     return Wrap(
       spacing: 8,
       runSpacing: 4,
-      children: periods.map((period) => ChoiceChip(
-        label: Text(period.label),
-        selected: _period == period.value,
-        onSelected: (_) {
-          if (_period == period.value) return;
-          if (period.value == ReportPeriod.custom) {
-            _pickCustomRange();
-            return;
-          }
-          setState(() {
-            _period = period.value;
-            _anchorDate = DateTime.now();
-          });
-        },
-      )).toList(),
+      children: periods
+          .map((period) => ChoiceChip(
+                label: Text(period.label),
+                selected: _period == period.value,
+                onSelected: (_) {
+                  if (_period == period.value) return;
+                  if (period.value == ReportPeriod.custom) {
+                    _pickCustomRange();
+                    return;
+                  }
+                  setState(() {
+                    _period = period.value;
+                    _anchorDate = DateTime.now();
+                  });
+                },
+              ))
+          .toList(),
     );
   }
 
@@ -226,7 +234,8 @@ class _ReportsPageState extends State<ReportsPage> {
         amount: e.value,
         ratio: ratio,
         color: AppTheme.errorColor,
-        onTap: () => _openCategoryTransactions(context, summary, e.key, TransactionType.expense),
+        onTap: () => _openCategoryTransactions(
+            context, summary, e.key, TransactionType.expense),
       );
     }).toList();
 
@@ -250,7 +259,8 @@ class _ReportsPageState extends State<ReportsPage> {
         amount: e.value,
         ratio: ratio,
         color: AppTheme.accentColor,
-        onTap: () => _openCategoryTransactions(context, summary, e.key, TransactionType.income),
+        onTap: () => _openCategoryTransactions(
+            context, summary, e.key, TransactionType.income),
       );
     }).toList();
 
@@ -264,8 +274,8 @@ class _ReportsPageState extends State<ReportsPage> {
     );
   }
 
-  void _openCategoryTransactions(
-      BuildContext context, dynamic summary, String category, TransactionType type) {
+  void _openCategoryTransactions(BuildContext context, dynamic summary,
+      String category, TransactionType type) {
     final transactions = (summary.transactions as List)
         .cast<TransactionRecord>()
         .where((t) => t.category == category && t.type == type)
@@ -284,7 +294,8 @@ class _ReportsPageState extends State<ReportsPage> {
   Widget _buildNetSavingsCard(BuildContext context, dynamic summary) {
     final netSavings = summary.netSavings as double;
     final color = netSavings >= 0 ? AppTheme.accentColor : AppTheme.errorColor;
-    final currency = NumberFormat.currency(symbol: 'Rs. ', locale: 'en_PK', decimalDigits: 0);
+    final currency = NumberFormat.currency(
+        symbol: 'Rs. ', locale: 'en_PK', decimalDigits: 0);
     return Card(
       child: Padding(
         padding: EdgeInsets.all(Responsive.padding(context)),
@@ -303,7 +314,8 @@ class _ReportsPageState extends State<ReportsPage> {
                 ),
                 SizedBox(width: Responsive.smallSpacing(context)),
                 InkWell(
-                  onTap: () => setState(() => _netSavingsHidden = !_netSavingsHidden),
+                  onTap: () =>
+                      setState(() => _netSavingsHidden = !_netSavingsHidden),
                   child: Icon(
                     _netSavingsHidden ? Icons.visibility_off : Icons.visibility,
                     size: Responsive.iconSize(context) * 0.8,

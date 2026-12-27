@@ -62,15 +62,20 @@ class _TransactionsListScreenState extends State<TransactionsListScreen> {
         _transactions.sort((a, b) => a.amount.compareTo(b.amount));
         break;
       case _SortOption.descriptionAZ:
-        _transactions.sort((a, b) => _displayText(a).toLowerCase().compareTo(_displayText(b).toLowerCase()));
+        _transactions.sort((a, b) => _displayText(a)
+            .toLowerCase()
+            .compareTo(_displayText(b).toLowerCase()));
         break;
       case _SortOption.descriptionZA:
-        _transactions.sort((a, b) => _displayText(b).toLowerCase().compareTo(_displayText(a).toLowerCase()));
+        _transactions.sort((a, b) => _displayText(b)
+            .toLowerCase()
+            .compareTo(_displayText(a).toLowerCase()));
         break;
     }
   }
 
-  String _displayText(TransactionRecord t) => t.description.isEmpty ? t.category : t.description;
+  String _displayText(TransactionRecord t) =>
+      t.description.isEmpty ? t.category : t.description;
 
   void _setSort(_SortOption sort) {
     setState(() {
@@ -82,7 +87,8 @@ class _TransactionsListScreenState extends State<TransactionsListScreen> {
   Future<void> _editTransaction(TransactionRecord transaction) async {
     final result = await Navigator.of(context).push<TransactionEditResult>(
       MaterialPageRoute(
-        builder: (context) => AddTransactionPage(existingTransaction: transaction),
+        builder: (context) =>
+            AddTransactionPage(existingTransaction: transaction),
       ),
     );
     if (result == null || !mounted) return;
@@ -90,7 +96,8 @@ class _TransactionsListScreenState extends State<TransactionsListScreen> {
       if (result.updated == null) {
         _transactions.removeWhere((t) => t.id == result.transactionId);
       } else {
-        final index = _transactions.indexWhere((t) => t.id == result.transactionId);
+        final index =
+            _transactions.indexWhere((t) => t.id == result.transactionId);
         if (index != -1) _transactions[index] = result.updated!;
       }
       _applySort();
@@ -115,7 +122,8 @@ class _TransactionsListScreenState extends State<TransactionsListScreen> {
                       child: Row(
                         children: [
                           if (option == _sort)
-                            const Icon(Icons.check, size: 18, color: AppTheme.accentColor)
+                            Icon(Icons.check,
+                                size: 18, color: AppTheme.accentColor)
                           else
                             const SizedBox(width: 18),
                           const SizedBox(width: 8),
@@ -133,9 +141,11 @@ class _TransactionsListScreenState extends State<TransactionsListScreen> {
               children: [
                 Expanded(
                   child: ListView.separated(
-                    padding: EdgeInsets.symmetric(vertical: Responsive.smallSpacing(context)),
+                    padding: EdgeInsets.symmetric(
+                        vertical: Responsive.smallSpacing(context)),
                     itemCount: _transactions.length,
-                    separatorBuilder: (context, index) => const Divider(height: 1),
+                    separatorBuilder: (context, index) =>
+                        const Divider(height: 1),
                     itemBuilder: (context, index) {
                       final transaction = _transactions[index];
                       return TransactionTile(
@@ -163,12 +173,14 @@ class _TransactionsListScreenState extends State<TransactionsListScreen> {
         Responsive.padding(context),
         Responsive.smallSpacing(context),
         Responsive.padding(context),
-        Responsive.smallSpacing(context) + MediaQuery.of(context).padding.bottom,
+        Responsive.smallSpacing(context) +
+            MediaQuery.of(context).padding.bottom,
       ),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppTheme.secondaryColor,
-        boxShadow: [
-          BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, -2)),
+        boxShadow: const [
+          BoxShadow(
+              color: Colors.black26, blurRadius: 8, offset: Offset(0, -2)),
         ],
       ),
       child: Row(

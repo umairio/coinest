@@ -45,7 +45,9 @@ class _HistoryPageState extends State<HistoryPage> {
     return _searchQuery.isEmpty ||
         transaction.description.toLowerCase().contains(_searchQuery) ||
         transaction.category.toLowerCase().contains(_searchQuery) ||
-        transaction.amount.toString().contains(_searchQuery.replaceAll(',', ''));
+        transaction.amount
+            .toString()
+            .contains(_searchQuery.replaceAll(',', ''));
   }
 
   void _updateSearch(String value) {
@@ -54,7 +56,6 @@ class _HistoryPageState extends State<HistoryPage> {
       _visibleCount = _pageSize;
     });
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +95,8 @@ class _HistoryPageState extends State<HistoryPage> {
                   SizedBox(height: Responsive.smallSpacing(context)),
                   SegmentedButton<_HistoryView>(
                     segments: const [
-                      ButtonSegment(value: _HistoryView.all, label: Text('All')),
+                      ButtonSegment(
+                          value: _HistoryView.all, label: Text('All')),
                       ButtonSegment(
                           value: _HistoryView.monthly, label: Text('Monthly')),
                     ],
@@ -124,26 +126,30 @@ class _HistoryPageState extends State<HistoryPage> {
   }
 
   Widget _buildAllTransactions(BuildContext context, FinanceProvider provider) {
-    final transactions = provider.allTransactions
-        .where(_matchesTransaction).toList();
+    final transactions =
+        provider.allTransactions.where(_matchesTransaction).toList();
 
     if (transactions.isEmpty) return _buildEmptyState(context);
 
-    final visibleCount = _visibleCount < transactions.length ? _visibleCount : transactions.length;
+    final visibleCount = _visibleCount < transactions.length
+        ? _visibleCount
+        : transactions.length;
     final hasMore = visibleCount < transactions.length;
     final remainingCount = transactions.length - visibleCount;
     final nextCount = remainingCount < _pageSize ? remainingCount : _pageSize;
 
     return ListView.separated(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: EdgeInsets.symmetric(vertical: Responsive.smallSpacing(context)) +
-          EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+      padding:
+          EdgeInsets.symmetric(vertical: Responsive.smallSpacing(context)) +
+              EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
       itemCount: visibleCount + 1,
       separatorBuilder: (context, index) => const Divider(height: 1),
       itemBuilder: (context, index) {
         if (index == visibleCount) {
           return Padding(
-            padding: EdgeInsets.symmetric(vertical: Responsive.spacing(context)),
+            padding:
+                EdgeInsets.symmetric(vertical: Responsive.spacing(context)),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -177,21 +183,25 @@ class _HistoryPageState extends State<HistoryPage> {
       BuildContext context, TransactionRecord transaction) async {
     await Navigator.of(context).push<TransactionEditResult>(
       MaterialPageRoute(
-        builder: (context) => AddTransactionPage(existingTransaction: transaction),
+        builder: (context) =>
+            AddTransactionPage(existingTransaction: transaction),
       ),
     );
   }
 
   Widget _buildMonthlyView(BuildContext context, FinanceProvider provider) {
-    final monthlyHistory = provider.getMonthlyHistory()
+    final monthlyHistory = provider
+        .getMonthlyHistory()
         .map((month) {
           if (_searchQuery.isEmpty) return month;
-          final matches = month.transactions.where(_matchesTransaction).toList();
+          final matches =
+              month.transactions.where(_matchesTransaction).toList();
           final expenses = <String, double>{};
           final income = <String, double>{};
           for (final transaction in matches) {
             final totals = transaction.isIncome ? income : expenses;
-            totals.update(transaction.category, (value) => value + transaction.amount,
+            totals.update(
+                transaction.category, (value) => value + transaction.amount,
                 ifAbsent: () => transaction.amount);
           }
           return PeriodSummary(
@@ -262,14 +272,16 @@ class _HistoryPageState extends State<HistoryPage> {
 
   Widget _buildMonthCard(BuildContext context, PeriodSummary data) {
     final monthLabel = DateFormat('MMMM yy').format(data.range.start);
-    final filteredTransactions = data.transactions.where(_matchesTransaction).toList();
+    final filteredTransactions =
+        data.transactions.where(_matchesTransaction).toList();
 
     return Card(
       margin: EdgeInsets.only(bottom: Responsive.spacing(context)),
       child: ExpansionTile(
         subtitle: _searchQuery.isEmpty
             ? null
-            : Text('${filteredTransactions.length} matches • Totals for search results'),
+            : Text(
+                '${filteredTransactions.length} matches • Totals for search results'),
         title: Text(
           monthLabel,
           style: Theme.of(context).textTheme.titleLarge,
@@ -279,17 +291,24 @@ class _HistoryPageState extends State<HistoryPage> {
             padding: EdgeInsets.all(Responsive.padding(context)),
             child: Column(
               children: [
-                _buildSummaryRow(context, 'Income', data.income, isIncome: true),
-                _buildSummaryRow(context, 'Total Expenses', data.expenses, isExpense: true),
-                const Divider(color: AppTheme.accentColor),
-                _buildSummaryRow(context, 'Net Savings', data.netSavings, isRemaining: true),
+                _buildSummaryRow(context, 'Income', data.income,
+                    isIncome: true),
+                _buildSummaryRow(context, 'Total Expenses', data.expenses,
+                    isExpense: true),
+                Divider(color: AppTheme.accentColor),
+                _buildSummaryRow(context, 'Net Savings', data.netSavings,
+                    isRemaining: true),
                 SizedBox(height: Responsive.spacing(context)),
                 if (_filter != TransactionType.income) ...[
-                  _buildCategoryBreakdown(context, 'Expense Categories', data.expenseCategoryTotals, type: TransactionType.expense),
+                  _buildCategoryBreakdown(
+                      context, 'Expense Categories', data.expenseCategoryTotals,
+                      type: TransactionType.expense),
                   SizedBox(height: Responsive.spacing(context)),
                 ],
                 if (_filter != TransactionType.expense) ...[
-                  _buildCategoryBreakdown(context, 'Income Categories', data.incomeCategoryTotals, type: TransactionType.income),
+                  _buildCategoryBreakdown(
+                      context, 'Income Categories', data.incomeCategoryTotals,
+                      type: TransactionType.income),
                   SizedBox(height: Responsive.spacing(context)),
                 ],
                 SizedBox(
@@ -307,7 +326,9 @@ class _HistoryPageState extends State<HistoryPage> {
                       );
                     },
                     icon: const Icon(Icons.list_alt),
-                    label: Text(_searchQuery.isEmpty ? 'View All Transactions' : 'View Matching Transactions'),
+                    label: Text(_searchQuery.isEmpty
+                        ? 'View All Transactions'
+                        : 'View Matching Transactions'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.accentColor,
                       foregroundColor: AppTheme.primaryColor,
@@ -425,7 +446,9 @@ class _HistoryPageState extends State<HistoryPage> {
           ),
           SizedBox(height: Responsive.spacing(context)),
           Text(
-            _searchQuery.isEmpty ? 'No historical data available' : 'No matching transactions',
+            _searchQuery.isEmpty
+                ? 'No historical data available'
+                : 'No matching transactions',
             style: Theme.of(context).textTheme.titleLarge,
           ),
           SizedBox(height: Responsive.smallSpacing(context)),

@@ -122,7 +122,7 @@ class AppBottomNavigation extends StatelessWidget {
                                       size: 24,
                                       color: color,
                                       shadows: selected
-                                          ? const [
+                                          ? [
                                               Shadow(
                                                   color: AppTheme.accentColor,
                                                   blurRadius: 16)
@@ -233,7 +233,9 @@ class _DockShadow extends CustomPainter {
 }
 
 class _DockGlass extends CustomPainter {
-  const _DockGlass(this.shape, this.glows);
+  _DockGlass(this.shape, this.glows) : palette = AppTheme.palette;
+
+  final AppPalette palette;
 
   final _DockShape shape;
 
@@ -262,7 +264,7 @@ class _DockGlass extends CustomPainter {
     canvas.drawPath(
         path, Paint()..color = AppTheme.secondaryColor.withValues(alpha: 0.6));
     canvas.drawPath(
-        path, stroke(1.6)..color = Colors.white.withValues(alpha: 0.16));
+        path, stroke(1.6)..color = AppTheme.textColor.withValues(alpha: 0.16));
 
     for (var i = 0; i < glows.length; i++) {
       final strength = glows[i].clamp(0.0, 1.0);
@@ -286,5 +288,7 @@ class _DockGlass extends CustomPainter {
 
   @override
   bool shouldRepaint(_DockGlass old) =>
-      shape.shouldReclip(old.shape) || !listEquals(old.glows, glows);
+      old.palette != palette ||
+      shape.shouldReclip(old.shape) ||
+      !listEquals(old.glows, glows);
 }

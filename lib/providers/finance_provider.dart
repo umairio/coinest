@@ -47,7 +47,8 @@ class FinanceProvider with ChangeNotifier {
 
     final legacyJson = _prefs.getStringList(_legacyExpensesKey) ?? [];
     if (legacyJson.isNotEmpty) {
-      final existingIds = (await _dbHelper.getAllTransactions()).map((t) => t.id).toSet();
+      final existingIds =
+          (await _dbHelper.getAllTransactions()).map((t) => t.id).toSet();
       final toInsert = <TransactionRecord>[];
       for (final jsonStr in legacyJson) {
         try {
@@ -130,7 +131,8 @@ class FinanceProvider with ChangeNotifier {
 
   /// Bulk-imports transactions (e.g. from a CSV) in one batch. Returns the
   /// number of rows inserted.
-  Future<int> bulkImportTransactions(List<TransactionRecord> transactions) async {
+  Future<int> bulkImportTransactions(
+      List<TransactionRecord> transactions) async {
     final count = await _dbHelper.insertTransactions(transactions);
     await _loadAll();
     return count;
@@ -144,7 +146,8 @@ class FinanceProvider with ChangeNotifier {
   /// cash-affecting view: History, Reports, Dashboard, Net Worth. The
   /// Ledger tab intentionally reads [_all] directly instead, since debt
   /// standing is real whether or not cash moved for it.
-  List<TransactionRecord> get _cash => _all.where((t) => t.countsAsCash).toList();
+  List<TransactionRecord> get _cash =>
+      _all.where((t) => t.countsAsCash).toList();
 
   List<TransactionRecord> get allTransactions => List.unmodifiable(_cash);
 
@@ -155,11 +158,13 @@ class FinanceProvider with ChangeNotifier {
   /// This is the basis for the computed "Cash in Hand" wallet: total money
   /// minus whatever's sitting in the other named wallets.
   double get totalNetWorth =>
-      _sum(_cash.where((t) => t.isIncome)) - _sum(_cash.where((t) => t.isExpense));
+      _sum(_cash.where((t) => t.isIncome)) -
+      _sum(_cash.where((t) => t.isExpense));
 
   List<TransactionRecord> forRange(DateTimeRange range) {
     return _cash
-        .where((t) => !t.date.isBefore(range.start) && !t.date.isAfter(range.end))
+        .where(
+            (t) => !t.date.isBefore(range.start) && !t.date.isAfter(range.end))
         .toList();
   }
 
@@ -185,7 +190,8 @@ class FinanceProvider with ChangeNotifier {
 
   // ---- Current-month convenience (Dashboard) ----
 
-  List<TransactionRecord> get currentMonthTransactions => forRange(monthRange(DateTime.now()));
+  List<TransactionRecord> get currentMonthTransactions =>
+      forRange(monthRange(DateTime.now()));
 
   List<TransactionRecord> get currentMonthExpenses =>
       currentMonthTransactions.where((t) => t.isExpense).toList();
@@ -197,17 +203,22 @@ class FinanceProvider with ChangeNotifier {
 
   double get totalExpensesThisMonth => _sum(currentMonthExpenses);
 
-  double get netSavingsThisMonth => totalIncomeThisMonth - totalExpensesThisMonth;
+  double get netSavingsThisMonth =>
+      totalIncomeThisMonth - totalExpensesThisMonth;
 
-  Map<String, double> get categoryTotalsThisMonth => _categoryTotals(currentMonthExpenses);
+  Map<String, double> get categoryTotalsThisMonth =>
+      _categoryTotals(currentMonthExpenses);
 
-  Map<String, double> get incomeCategoryTotalsThisMonth => _categoryTotals(currentMonthIncome);
+  Map<String, double> get incomeCategoryTotalsThisMonth =>
+      _categoryTotals(currentMonthIncome);
 
-  List<TransactionRecord> getTransactionsForMonth(DateTime month) => forRange(monthRange(month));
+  List<TransactionRecord> getTransactionsForMonth(DateTime month) =>
+      forRange(monthRange(month));
 
   // ---- Shared reporting engine (Dashboard + History + Reports) ----
 
-  double _sum(Iterable<TransactionRecord> txs) => txs.fold(0.0, (s, t) => s + t.amount);
+  double _sum(Iterable<TransactionRecord> txs) =>
+      txs.fold(0.0, (s, t) => s + t.amount);
 
   Map<String, double> _categoryTotals(Iterable<TransactionRecord> txs) {
     final totals = <String, double>{};
@@ -243,13 +254,15 @@ class FinanceProvider with ChangeNotifier {
     );
   }
 
-  List<TrendPoint> trendForRange(DateTimeRange range, TrendGranularity granularity) {
+  List<TrendPoint> trendForRange(
+      DateTimeRange range, TrendGranularity granularity) {
     final order = <DateTime>[];
     final buckets = <DateTime, TrendPoint>{};
     var cursor = _bucketStart(range.start, granularity);
     while (!cursor.isAfter(range.end)) {
       order.add(cursor);
-      buckets[cursor] = TrendPoint(label: _bucketLabel(cursor, granularity), income: 0, expenses: 0);
+      buckets[cursor] = TrendPoint(
+          label: _bucketLabel(cursor, granularity), income: 0, expenses: 0);
       cursor = _nextBucket(cursor, granularity);
     }
     for (final t in forRange(range)) {
@@ -305,10 +318,12 @@ class FinanceProvider with ChangeNotifier {
     final Map<String, DateTimeRange> ranges = {};
     for (final t in _cash) {
       final key = DateFormat('yyyy-MM').format(t.date);
-      ranges.putIfAbsent(key, () => monthRange(DateTime(t.date.year, t.date.month, 1)));
+      ranges.putIfAbsent(
+          key, () => monthRange(DateTime(t.date.year, t.date.month, 1)));
     }
     final summaries = ranges.values
-        .map((range) => summarizeRange(range, label: DateFormat('MMMM yyyy').format(range.start)))
+        .map((range) => summarizeRange(range,
+            label: DateFormat('MMMM yyyy').format(range.start)))
         .toList();
     summaries.sort((a, b) => b.range.start.compareTo(a.range.start));
     return summaries;
@@ -336,7 +351,8 @@ class FinanceProvider with ChangeNotifier {
     }
     final rangeStartMonth = DateTime(range.start.year, range.start.month, 1);
     return points
-        .where((p) => !p.month.isBefore(rangeStartMonth) && !p.month.isAfter(range.end))
+        .where((p) =>
+            !p.month.isBefore(rangeStartMonth) && !p.month.isAfter(range.end))
         .toList();
   }
 
@@ -363,10 +379,15 @@ class FinanceProvider with ChangeNotifier {
   }
 
   double plannedAmountFor(TransactionType type, String category) =>
-      (type == TransactionType.expense ? _plannedExpense : _plannedIncome)[category] ?? 0;
+      (type == TransactionType.expense
+          ? _plannedExpense
+          : _plannedIncome)[category] ??
+      0;
 
-  Future<void> setPlannedAmount(TransactionType type, String category, double amount) async {
-    final map = type == TransactionType.expense ? _plannedExpense : _plannedIncome;
+  Future<void> setPlannedAmount(
+      TransactionType type, String category, double amount) async {
+    final map =
+        type == TransactionType.expense ? _plannedExpense : _plannedIncome;
     map[category] = amount;
     await _prefs.setString(
       type == TransactionType.expense ? _budgetExpenseKey : _budgetIncomeKey,
@@ -390,11 +411,15 @@ class FinanceProvider with ChangeNotifier {
 
   List<TransactionRecord> get ledgerTransactions => _all
       .where((t) =>
-          debtCategories.contains(t.category) && (t.contact?.trim().isNotEmpty ?? false))
+          debtCategories.contains(t.category) &&
+          (t.contact?.trim().isNotEmpty ?? false))
       .toList();
 
   List<String> get ledgerContacts {
-    final names = ledgerTransactions.map((t) => t.contact!.trim()).toSet().toList()
+    final names = ledgerTransactions
+        .map((t) => t.contact!.trim())
+        .toSet()
+        .toList()
       ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     return names;
   }

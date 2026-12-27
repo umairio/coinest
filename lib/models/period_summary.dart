@@ -48,9 +48,12 @@ class PeriodComparison {
     return (currentVal - previousVal) / previousVal;
   }
 
-  double? get incomePercentChange => _percentChange(current.income, previous.income);
-  double? get expensesPercentChange => _percentChange(current.expenses, previous.expenses);
-  double? get netSavingsPercentChange => _percentChange(current.netSavings, previous.netSavings);
+  double? get incomePercentChange =>
+      _percentChange(current.income, previous.income);
+  double? get expensesPercentChange =>
+      _percentChange(current.expenses, previous.expenses);
+  double? get netSavingsPercentChange =>
+      _percentChange(current.netSavings, previous.netSavings);
 }
 
 /// One bucket of a trend chart (e.g. one day, one month, one year).
@@ -59,7 +62,8 @@ class TrendPoint {
   final double income;
   final double expenses;
 
-  TrendPoint({required this.label, required this.income, required this.expenses});
+  TrendPoint(
+      {required this.label, required this.income, required this.expenses});
 
   double get netSavings => income - expenses;
 }

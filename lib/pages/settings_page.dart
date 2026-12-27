@@ -20,6 +20,7 @@ import '../utils/app_version.dart';
 import '../utils/categories.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
+import 'widgets/theme_picker.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -99,8 +100,11 @@ class _SettingsPageState extends State<SettingsPage> {
               ? await getApplicationDocumentsDirectory()
               : await getDownloadsDirectory();
       if (directory == null) throw Exception('Cannot access storage directory');
-      final stamp =
-          DateTime.now().toIso8601String().split('.').first.replaceAll(':', '-');
+      final stamp = DateTime.now()
+          .toIso8601String()
+          .split('.')
+          .first
+          .replaceAll(':', '-');
       final file = File('${directory.path}/coinest_backup_$stamp.json');
       await file.writeAsString(content);
       _showSnack('Backup saved to: ${file.path}');
@@ -144,11 +148,11 @@ class _SettingsPageState extends State<SettingsPage> {
       final wallets = Provider.of<WalletProvider>(context, listen: false);
       final prefs = await SharedPreferences.getInstance();
       await _backupService.restoreBackup(utf8.decode(bytes), prefs);
+      ThemeSettings.instance.load(prefs);
       await finance.reload();
       await wallets.reload();
 
-      final reminders =
-          prefs.getBool(BackupService.notificationsKey) ?? false;
+      final reminders = prefs.getBool(BackupService.notificationsKey) ?? false;
       if (reminders) {
         await _notificationService.scheduleDailyReminder(finance);
       } else {
@@ -509,7 +513,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                   Navigator.pop(context);
                                   _showSnack('All data cleared');
                                 },
-                                child: const Text(
+                                child: Text(
                                   'Clear',
                                   style: TextStyle(color: AppTheme.errorColor),
                                 ),
@@ -534,6 +538,20 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                     ),
                   ),
+                ],
+              ),
+            ),
+          ),
+          SizedBox(height: Responsive.spacing(context)),
+          Card(
+            child: Padding(
+              padding: EdgeInsets.all(Responsive.padding(context)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Theme', style: Theme.of(context).textTheme.titleLarge),
+                  SizedBox(height: Responsive.spacing(context)),
+                  const ThemePicker(),
                 ],
               ),
             ),
