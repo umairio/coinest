@@ -30,7 +30,7 @@ class BalanceCard extends StatelessWidget {
       width: double.infinity,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(26),
         border: Border.all(color: accent.withValues(alpha: 0.35)),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -54,11 +54,10 @@ class BalanceCard extends StatelessWidget {
                 FittedBox(
                   child: Text(
                     _money.format(provider.totalNetWorth),
-                    style: TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w800,
-                        fontStyle: FontStyle.italic,
-                        color: accent),
+                    style: Theme.of(context)
+                        .textTheme
+                        .displaySmall
+                        ?.copyWith(color: accent),
                   ),
                 ),
                 Text('Total balance',

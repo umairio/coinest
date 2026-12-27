@@ -11,6 +11,7 @@ import 'pages/reports_page.dart';
 import 'pages/ledger_page.dart';
 import 'pages/settings_page.dart';
 import 'utils/theme.dart';
+import 'utils/responsive.dart';
 import 'pages/widgets/app_bottom_navigation.dart';
 import 'services/notification_service.dart';
 
@@ -165,15 +166,21 @@ class _HomePageState extends State<HomePage> {
           children: [
             NotificationListener<UserScrollNotification>(
               onNotification: _onScroll,
-              child: IndexedStack(
-                index: _selectedIndex,
-                children: const [
-                  DashboardPage(),
-                  HistoryPage(),
-                  AddTransactionPage(),
-                  LedgerPage(),
-                  ReportsPage(),
-                ],
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                      maxWidth: Responsive.maxContentWidth),
+                  child: IndexedStack(
+                    index: _selectedIndex,
+                    children: const [
+                      DashboardPage(),
+                      HistoryPage(),
+                      AddTransactionPage(),
+                      LedgerPage(),
+                      ReportsPage(),
+                    ],
+                  ),
+                ),
               ),
             ),
             // Only the home screen has a header.

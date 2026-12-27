@@ -197,12 +197,14 @@ class _LogoChip extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            wallet.name,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodySmall,
+          // Shrinks a long name to fit instead of cutting it off.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              wallet.name,
+              maxLines: 1,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ),
         ],
       ),
