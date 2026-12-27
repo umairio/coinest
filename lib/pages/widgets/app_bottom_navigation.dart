@@ -76,7 +76,7 @@ class AppBottomNavigation extends StatelessWidget {
                   child: ClipPath(
                     clipper: dock,
                     child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                      filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
                       child: CustomPaint(
                           painter: _DockGlass(dock, glows), child: items),
                     ),
@@ -189,7 +189,7 @@ class _DockShape extends CustomClipper<Path> {
     }
 
     final cx = 6 + center * (size.width - 12);
-    final spread = size.width * 0.1;
+    final spread = size.width * 0.08;
     // The distance from the top, and from the bottom, to the edge at [x].
     double inset(double x) =>
         swell + corner(x) - swell * math.exp(-math.pow((x - cx) / spread, 2));
@@ -261,10 +261,37 @@ class _DockGlass extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = width;
 
+    // Clear glass: almost no tint, so what is behind shows through, and its
+    // shape comes from the light it catches.
+    final bounds = Offset.zero & size;
+    Color white(double alpha) => Colors.white.withValues(alpha: alpha);
+    Shader light(List<double> alphas, List<double> stops,
+            {Alignment begin = Alignment.topCenter,
+            Alignment end = Alignment.bottomCenter}) =>
+        LinearGradient(
+          begin: begin,
+          end: end,
+          colors: [for (final a in alphas) white(a)],
+          stops: stops,
+        ).createShader(bounds);
+
+    // Sheen: brighter near the top and bottom edges, clear in the middle.
+    canvas.drawPath(path,
+        Paint()..shader = light([0.14, 0.03, 0.02, 0.09], [0, 0.35, 0.7, 1]));
+    // Thickness: a soft band of light just inside the edge.
     canvas.drawPath(
-        path, Paint()..color = AppTheme.secondaryColor.withValues(alpha: 0.6));
+      path,
+      stroke(10)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4)
+        ..shader = light([0.12, 0.02, 0.08], [0, 0.5, 1]),
+    );
+    // Rim: a sharp line, brightest at opposite corners.
     canvas.drawPath(
-        path, stroke(1.6)..color = AppTheme.textColor.withValues(alpha: 0.16));
+      path,
+      stroke(2)
+        ..shader = light([0.45, 0.11, 0.05, 0.3], [0, 0.3, 0.65, 1],
+            begin: const Alignment(-0.6, -1.6), end: const Alignment(0.6, 1.6)),
+    );
 
     for (var i = 0; i < glows.length; i++) {
       final strength = glows[i].clamp(0.0, 1.0);

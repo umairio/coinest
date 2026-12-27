@@ -258,7 +258,7 @@ class _ReportsPageState extends State<ReportsPage> {
         category: e.key,
         amount: e.value,
         ratio: ratio,
-        color: AppTheme.accentColor,
+        color: AppTheme.incomeColor,
         onTap: () => _openCategoryTransactions(
             context, summary, e.key, TransactionType.income),
       );
@@ -268,7 +268,7 @@ class _ReportsPageState extends State<ReportsPage> {
       title: 'Income Categories',
       totalLabel: 'Total Income',
       totalAmount: total,
-      totalColor: AppTheme.accentColor,
+      totalColor: AppTheme.incomeColor,
       rows: rows,
       emptyMessage: 'No income in this period',
     );
@@ -293,7 +293,7 @@ class _ReportsPageState extends State<ReportsPage> {
 
   Widget _buildNetSavingsCard(BuildContext context, dynamic summary) {
     final netSavings = summary.netSavings as double;
-    final color = netSavings >= 0 ? AppTheme.accentColor : AppTheme.errorColor;
+    final color = netSavings >= 0 ? AppTheme.incomeColor : AppTheme.errorColor;
     final currency = NumberFormat.currency(
         symbol: 'Rs. ', locale: 'en_PK', decimalDigits: 0);
     return Card(

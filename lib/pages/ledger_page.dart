@@ -70,7 +70,7 @@ class LedgerPage extends StatelessWidget {
                           final summary = summaries[index];
                           final balance = summary.netReceivable;
                           final color = balance > 0
-                              ? AppTheme.accentColor
+                              ? AppTheme.incomeColor
                               : (balance < 0
                                   ? AppTheme.errorColor
                                   : AppTheme.textColor);

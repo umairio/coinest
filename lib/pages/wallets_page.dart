@@ -326,7 +326,7 @@ class _WalletTotalsCard extends StatelessWidget {
               label: 'Cash in Hand',
               amount: currency.format(cashInHand),
               color:
-                  cashInHand < 0 ? AppTheme.errorColor : AppTheme.accentColor,
+                  cashInHand < 0 ? AppTheme.errorColor : AppTheme.incomeColor,
             ),
           ],
         ),

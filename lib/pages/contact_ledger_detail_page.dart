@@ -31,7 +31,7 @@ class ContactLedgerDetailPage extends StatelessWidget {
         final transactions = provider.transactionsForContact(contact);
         final balance = provider.netReceivableForContact(contact);
         final balanceColor = balance > 0
-            ? AppTheme.accentColor
+            ? AppTheme.incomeColor
             : (balance < 0 ? AppTheme.errorColor : AppTheme.textColor);
         final balanceLabel =
             balance > 0 ? 'Owes you' : (balance < 0 ? 'You owe' : 'Settled');
@@ -119,7 +119,7 @@ class ContactLedgerDetailPage extends StatelessWidget {
                                       size: 16,
                                       color: tx.countsAsCash
                                           ? (tx.isIncome
-                                              ? AppTheme.accentColor
+                                              ? AppTheme.incomeColor
                                               : AppTheme.errorColor)
                                           : AppTheme.textColor
                                               .withValues(alpha: 0.55),

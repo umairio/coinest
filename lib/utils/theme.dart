@@ -4,11 +4,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// The colours of one theme.
 class AppPalette {
   const AppPalette(this.id, this.name, this.background, this.card, this.accent,
-      this.second, this.text, this.muted, this.error);
+      this.text, this.muted, this.error);
 
   final String id;
   final String name;
-  final Color background, card, accent, second, text, muted, error;
+  final Color background, card, accent, text, muted, error;
 }
 
 const appPalettes = [
@@ -18,7 +18,6 @@ const appPalettes = [
       Color(0xFF0B1512),
       Color(0xFF13221D),
       Color(0xFF47D2B1),
-      Color(0xFFF5C344),
       Color(0xFFECF5F1),
       Color(0xFF8FA79E),
       Color(0xFFFF8A7A)),
@@ -28,7 +27,6 @@ const appPalettes = [
       Color(0xFF12100E),
       Color(0xFF1E1A16),
       Color(0xFFF5C344),
-      Color(0xFF47D2B1),
       Color(0xFFF7F1E6),
       Color(0xFFA89F91),
       Color(0xFFFF7A66)),
@@ -38,7 +36,6 @@ const appPalettes = [
       Color(0xFF000000),
       Color(0xFF121214),
       Color(0xFFFF7A1A),
-      Color(0xFF3FD0B6),
       Color(0xFFFFFFFF),
       Color(0xFF96969C),
       Color(0xFFFF5C6C)),
@@ -48,7 +45,6 @@ const appPalettes = [
       Color(0xFF140F1E),
       Color(0xFF221A33),
       Color(0xFFB794FF),
-      Color(0xFFFFC857),
       Color(0xFFF3EEFF),
       Color(0xFFA497BD),
       Color(0xFFFF7D9C)),
@@ -58,27 +54,15 @@ const appPalettes = [
       Color(0xFF06141F),
       Color(0xFF0D2233),
       Color(0xFF38BDF8),
-      Color(0xFFFBBF24),
       Color(0xFFE8F4FB),
       Color(0xFF86A3B8),
       Color(0xFFFB7185)),
-  AppPalette(
-      'coffee',
-      'Coffee',
-      Color(0xFF1A1210),
-      Color(0xFF2A1E1A),
-      Color(0xFFE0A169),
-      Color(0xFF9CC5A1),
-      Color(0xFFF5E9DF),
-      Color(0xFFB39E90),
-      Color(0xFFF07A62)),
   AppPalette(
       'lime',
       'Graphite Lime',
       Color(0xFF111214),
       Color(0xFF1C1E22),
       Color(0xFFC6F432),
-      Color(0xFF7DD3FC),
       Color(0xFFF4F5F6),
       Color(0xFF9CA0A8),
       Color(0xFFFF6B6B)),
@@ -88,7 +72,6 @@ const appPalettes = [
       Color(0xFF170E13),
       Color(0xFF271820),
       Color(0xFFFF6F91),
-      Color(0xFFFFD166),
       Color(0xFFFDEEF2),
       Color(0xFFB996A3),
       Color(0xFFFF9671)),
@@ -131,13 +114,16 @@ class AppTheme {
   static Color get textColor => palette.text;
   static Color get mutedTextColor => palette.muted;
   static Color get errorColor => palette.error;
+
+  /// Money in is green on every theme; money out is [errorColor], a red.
+  static const Color incomeColor = Color(0xFF47D2B1);
   static Color get borderColor =>
       Color.alphaBlend(palette.muted.withValues(alpha: 0.3), palette.card);
   static Color get _accentFill =>
       Color.alphaBlend(palette.accent.withValues(alpha: 0.22), palette.card);
   static List<Color> get chartColors => [
         palette.accent,
-        palette.second,
+        incomeColor,
         palette.error,
         const Color(0xFF79ADFF),
         const Color(0xFFB6A0F5),
@@ -155,7 +141,7 @@ class AppTheme {
           onPrimary: primaryColor,
           primaryContainer: _accentFill,
           onPrimaryContainer: textColor,
-          secondary: palette.second,
+          secondary: accentColor,
           onSecondary: primaryColor,
           secondaryContainer: _accentFill,
           onSecondaryContainer: textColor,

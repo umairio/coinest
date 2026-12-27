@@ -189,6 +189,9 @@ void main() {
           }
           final original = finance.ledgerTransactions.single;
           if (cash) expect(original.walletId, isNotNull);
+          // Settings is reached from the home screen only.
+          await tester.tap(find.text('Dashboard'));
+          await tester.pumpAndSettle();
           await tester.tap(find.byTooltip('Settings'));
           await flushIo(tester);
           await tester.tap(find.text('Export Data to CSV'));
@@ -251,6 +254,9 @@ void main() {
     pickedBytes = Uint8List.fromList(('Type,Date,Amount,Description,Category\n'
             'Expense,$today,1234,Old debt,Debt Given\n')
         .codeUnits);
+    // Settings is reached from the home screen only.
+    await tester.tap(find.text('Dashboard'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Settings'));
     await flushIo(tester);
     await tester.tap(find.text('Import Data from CSV'));

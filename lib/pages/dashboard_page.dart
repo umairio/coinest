@@ -5,12 +5,19 @@ import '../providers/finance_provider.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
 import 'widgets/category_progress_card.dart';
-import 'widgets/summary_card.dart';
+import 'add_transaction_page.dart';
+import 'widgets/balance_card.dart';
+import 'widgets/money_flow_chart.dart';
+import 'widgets/recent_activity_card.dart';
 import 'widgets/wallets_card.dart';
 
-/// Dashboard page showing summary, charts, analytics, search, and recent transactions.
+/// Home screen: balance, shortcuts, money in and out, wallets, latest
+/// transactions and this month's categories.
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
+
+  /// Room left at the top for the floating header.
+  static const headerHeight = 80.0;
   @override
   State<DashboardPage> createState() => _DashboardPageState();
 }
@@ -65,7 +72,7 @@ class _DashboardPageState extends State<DashboardPage> {
         category: e.key,
         amount: e.value,
         ratio: ratio,
-        color: AppTheme.accentColor,
+        color: AppTheme.incomeColor,
         onEdit: () => _editPlanned(
             context, provider, TransactionType.income, e.key, planned),
       );
@@ -116,16 +123,43 @@ class _DashboardPageState extends State<DashboardPage> {
   Widget build(BuildContext context) {
     return Consumer<FinanceProvider>(
       builder: (context, financeProvider, child) {
+        final months = financeProvider
+            .getMonthlyHistory()
+            .take(6)
+            .toList()
+            .reversed
+            .toList();
+        final recent = [...financeProvider.allTransactions]
+          ..sort((a, b) => b.date.compareTo(a.date));
+
         return SingleChildScrollView(
           padding: EdgeInsets.all(Responsive.padding(context)) +
-              EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+              EdgeInsets.only(
+                  top: DashboardPage.headerHeight,
+                  bottom: MediaQuery.paddingOf(context).bottom),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SummaryCard(provider: financeProvider),
+              BalanceCard(provider: financeProvider),
               SizedBox(height: Responsive.spacing(context)),
+              if (months.length > 1) ...[
+                MoneyFlowChart(months: months),
+                SizedBox(height: Responsive.spacing(context)),
+              ],
               const WalletsCard(),
               SizedBox(height: Responsive.spacing(context)),
+              if (recent.isNotEmpty) ...[
+                RecentActivityCard(
+                  transactions: recent.take(4).toList(),
+                  onTap: (t) => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          AddTransactionPage(existingTransaction: t),
+                    ),
+                  ),
+                ),
+                SizedBox(height: Responsive.spacing(context)),
+              ],
               _buildExpenseCategoryProgress(context, financeProvider),
               SizedBox(height: Responsive.spacing(context)),
               _buildIncomeCategoryProgress(context, financeProvider),

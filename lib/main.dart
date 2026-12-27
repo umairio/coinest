@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'providers/finance_provider.dart';
@@ -95,91 +96,111 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   int _selectedIndex = 0;
 
-  static const _pageTitles = [
-    'Overview',
-    'History',
-    'Add transaction',
-    'Ledger',
-    'Reports',
-  ];
-  static const _pageDescriptions = [
-    'Your money at a glance',
-    'Review your transactions',
-    'Record income or an expense',
-    'Track what you owe and are owed',
-    'Understand your spending',
-  ];
+  bool _headerVisible = true;
+
+  bool _onScroll(UserScrollNotification scroll) {
+    final metrics = scroll.metrics;
+    if (metrics.axis != Axis.vertical) return false;
+    var visible = _headerVisible;
+    if (scroll.direction == ScrollDirection.forward) visible = true;
+    if (scroll.direction == ScrollDirection.reverse) visible = false;
+    if (visible != _headerVisible) setState(() => _headerVisible = visible);
+    return false;
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    return AppBar(
+      primary: false,
+      centerTitle: false,
+      automaticallyImplyLeading: false,
+      toolbarHeight: DashboardPage.headerHeight,
+      titleSpacing: 20,
+      title: Semantics(
+        header: true,
+        child: Row(
+          children: [
+            Image.asset('assets/logo/coinest-mark.png', width: 58, height: 58),
+            const SizedBox(width: 12),
+            Text('Coinest', style: Theme.of(context).textTheme.titleLarge),
+          ],
+        ),
+      ),
+      actions: [
+        Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: IconButton.filledTonal(
+            tooltip: 'Settings',
+            icon: const Icon(Icons.tune_rounded, size: 22),
+            style: IconButton.styleFrom(
+              backgroundColor: AppTheme.secondaryColor,
+              foregroundColor: AppTheme.mutedTextColor,
+            ),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => Scaffold(
+                  appBar: AppBar(
+                    title: const Text('Settings'),
+                    centerTitle: false,
+                  ),
+                  body: const SettingsPage(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       // Pages scroll behind the glass navigation bar.
       extendBody: true,
-      appBar: AppBar(
-        centerTitle: false,
-        automaticallyImplyLeading: false,
-        toolbarHeight: 80,
-        titleSpacing: 20,
-        title: Semantics(
-          header: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                _pageTitles[_selectedIndex],
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleLarge,
+      // The header floats over the home screen. It fades out in place on
+      // scrolling down and back in on the way up.
+      body: SafeArea(
+        bottom: false,
+        child: Stack(
+          children: [
+            NotificationListener<UserScrollNotification>(
+              onNotification: _onScroll,
+              child: IndexedStack(
+                index: _selectedIndex,
+                children: const [
+                  DashboardPage(),
+                  HistoryPage(),
+                  AddTransactionPage(),
+                  LedgerPage(),
+                  ReportsPage(),
+                ],
               ),
-              const SizedBox(height: 4),
-              Text(
-                _pageDescriptions[_selectedIndex],
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: IconButton.filledTonal(
-              tooltip: 'Settings',
-              icon: const Icon(Icons.tune_rounded, size: 22),
-              style: IconButton.styleFrom(
-                backgroundColor: AppTheme.secondaryColor,
-                foregroundColor: AppTheme.mutedTextColor,
-              ),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => Scaffold(
-                    appBar: AppBar(
-                      title: const Text('Settings'),
-                      centerTitle: false,
-                    ),
-                    body: const SettingsPage(),
+            ),
+            // Only the home screen has a header.
+            if (_selectedIndex == 0)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: DashboardPage.headerHeight,
+                child: IgnorePointer(
+                  ignoring: !_headerVisible,
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 150),
+                    opacity: _headerVisible ? 1 : 0,
+                    child: _buildHeader(context),
                   ),
                 ),
               ),
-            ),
-          ),
-        ],
-      ),
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: const [
-          DashboardPage(),
-          HistoryPage(),
-          AddTransactionPage(),
-          LedgerPage(),
-          ReportsPage(),
-        ],
+          ],
+        ),
       ),
       bottomNavigationBar: AppBottomNavigation(
         selectedIndex: _selectedIndex,
-        onSelected: (index) => setState(() => _selectedIndex = index),
+        onSelected: (index) => setState(() {
+          _selectedIndex = index;
+          _headerVisible = true;
+        }),
       ),
     );
   }

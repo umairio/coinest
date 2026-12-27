@@ -309,7 +309,7 @@ class _CashInHandRow extends StatelessWidget {
             ).format(amount),
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                   color:
-                      isNegative ? AppTheme.errorColor : AppTheme.accentColor,
+                      isNegative ? AppTheme.errorColor : AppTheme.incomeColor,
                   fontWeight: FontWeight.bold,
                 ),
           ),

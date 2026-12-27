@@ -166,7 +166,7 @@ class _TransactionsListScreenState extends State<TransactionsListScreen> {
       0,
       (sum, t) => sum + (t.isIncome ? t.amount : -t.amount),
     );
-    final color = total >= 0 ? AppTheme.accentColor : AppTheme.errorColor;
+    final color = total >= 0 ? AppTheme.incomeColor : AppTheme.errorColor;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(

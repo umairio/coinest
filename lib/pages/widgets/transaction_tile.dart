@@ -21,7 +21,7 @@ class TransactionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color =
-        transaction.isIncome ? AppTheme.accentColor : AppTheme.errorColor;
+        transaction.isIncome ? AppTheme.incomeColor : AppTheme.errorColor;
     return InkWell(
       onTap: onTap,
       child: Padding(

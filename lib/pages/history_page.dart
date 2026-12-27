@@ -355,10 +355,10 @@ class _HistoryPageState extends State<HistoryPage> {
     bool isRemaining = false,
   }) {
     Color amountColor = AppTheme.textColor;
-    if (isIncome) amountColor = AppTheme.accentColor;
+    if (isIncome) amountColor = AppTheme.incomeColor;
     if (isExpense) amountColor = AppTheme.errorColor;
     if (isRemaining) {
-      amountColor = amount >= 0 ? AppTheme.accentColor : AppTheme.errorColor;
+      amountColor = amount >= 0 ? AppTheme.incomeColor : AppTheme.errorColor;
     }
 
     return Padding(
