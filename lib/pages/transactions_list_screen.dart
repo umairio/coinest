@@ -77,13 +77,20 @@ class _TransactionsListScreenState extends State<TransactionsListScreen> {
     setState(() => _sort = sort);
   }
 
-  Future<void> _editTransaction(TransactionRecord transaction) =>
-      Navigator.of(context).push<TransactionEditResult>(
-        MaterialPageRoute(
-          builder: (context) =>
-              AddTransactionPage(existingTransaction: transaction),
-        ),
-      );
+  /// What this screen lists: what it was opened with, and any parts split
+  /// off since.
+  late final List<String> _ids = [for (final t in widget.transactions) t.id];
+
+  Future<void> _editTransaction(TransactionRecord transaction) async {
+    final result = await Navigator.of(context).push<TransactionEditResult>(
+      MaterialPageRoute(
+        builder: (context) =>
+            AddTransactionPage(existingTransaction: transaction),
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() => _ids.addAll(result.addedIds));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -91,8 +98,8 @@ class _TransactionsListScreenState extends State<TransactionsListScreen> {
       for (final t in context.watch<FinanceProvider>().allTransactions) t.id: t
     };
     _transactions = [
-      for (final t in widget.transactions)
-        if (current[t.id] case final now?) now,
+      for (final id in _ids)
+        if (current[id] case final now?) now,
     ];
     _applySort();
     return Scaffold(

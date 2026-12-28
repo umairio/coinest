@@ -4,6 +4,8 @@ import '../../models/wallet.dart';
 import '../../utils/responsive.dart';
 import '../../utils/theme.dart';
 import '../../utils/wallet_style.dart';
+import '../../utils/banks.dart';
+import 'wallet_avatar.dart';
 
 class WalletSelector extends StatelessWidget {
   final List<Wallet> wallets;
@@ -37,6 +39,7 @@ class WalletSelector extends StatelessWidget {
           (wallet) => _WalletSelectorItem(
             label: wallet.name,
             icon: walletIconFor(wallet.iconKey),
+            bank: bankFor(wallet.name, wallet.iconKey),
             color: walletColorFor(wallet.colorValue),
             selected: wallet.id == selectedWalletId,
             onTap: () => onChanged(wallet.id),
@@ -51,6 +54,7 @@ class _WalletSelectorItem extends StatelessWidget {
   final String label;
   final String? semanticLabel;
   final IconData icon;
+  final Bank? bank;
   final Color color;
   final bool selected;
   final VoidCallback onTap;
@@ -59,6 +63,7 @@ class _WalletSelectorItem extends StatelessWidget {
     required this.label,
     this.semanticLabel,
     required this.icon,
+    this.bank,
     required this.color,
     required this.selected,
     required this.onTap,
@@ -90,27 +95,34 @@ class _WalletSelectorItem extends StatelessWidget {
                 Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 160),
-                      curve: Curves.easeOut,
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: selected ? color : color.withValues(alpha: 0.16),
-                        border: Border.all(
-                          color: selected
-                              ? color
-                              : AppTheme.textColor.withValues(alpha: 0.14),
-                          width: selected ? 2 : 1,
+                    if (bank != null)
+                      Opacity(
+                        opacity: selected ? 1 : 0.45,
+                        child: BankLogo(bank: bank!, radius: 23),
+                      )
+                    else
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        curve: Curves.easeOut,
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color:
+                              selected ? color : color.withValues(alpha: 0.16),
+                          border: Border.all(
+                            color: selected
+                                ? color
+                                : AppTheme.textColor.withValues(alpha: 0.14),
+                            width: selected ? 2 : 1,
+                          ),
+                        ),
+                        child: Icon(
+                          icon,
+                          size: 22,
+                          color: selected ? Colors.white : color,
                         ),
                       ),
-                      child: Icon(
-                        icon,
-                        size: 22,
-                        color: selected ? Colors.white : color,
-                      ),
-                    ),
                     if (selected)
                       Positioned(
                         right: -2,

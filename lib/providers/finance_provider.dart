@@ -153,6 +153,7 @@ class FinanceProvider with ChangeNotifier {
   static const _editLogKey = 'edit_log';
   static const _editLogLimit = 100;
   List<EditLogEntry> _editLog = [];
+  final Set<String> _undoing = {};
 
   /// Changes made by hand, newest first. Imports and restores are not in it.
   List<EditLogEntry> get editLog => List.unmodifiable(_editLog);
@@ -198,7 +199,10 @@ class FinanceProvider with ChangeNotifier {
   /// Only while the transaction is still as the entry left it, so that undo
   /// never overwrites a later change.
   bool canUndo(EditLogEntry entry) {
-    if (entry.undone) return false;
+    // The caller's copy may be old: the entry can have been undone or cleared
+    // since, or be in the middle of being undone.
+    final logged = _editLog.any((e) => e.id == entry.id && !e.undone);
+    if (!logged || _undoing.contains(entry.id)) return false;
     final current = _byId(entry.subject.id);
     final after = entry.after;
     if (after == null) return current == null;
@@ -208,6 +212,7 @@ class FinanceProvider with ChangeNotifier {
   /// Reverses [entry] and returns how much each wallet balance must change.
   Future<Map<String, double>> undo(EditLogEntry entry) async {
     if (!canUndo(entry)) return {};
+    _undoing.add(entry.id);
     final before = entry.before, after = entry.after;
     if (before == null) {
       await _dbHelper.deleteTransaction(after!.id);
@@ -233,6 +238,7 @@ class FinanceProvider with ChangeNotifier {
     ];
     await _saveEditLog();
     await _loadAll();
+    _undoing.remove(entry.id);
     return deltas;
   }
 

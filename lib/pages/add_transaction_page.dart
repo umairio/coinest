@@ -12,6 +12,7 @@ import '../utils/categories.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
 import '../utils/undo.dart';
+import 'widgets/split_fields.dart';
 import 'widgets/wallet_selector.dart';
 
 /// Returned via Navigator.pop when [AddTransactionPage] is used in edit mode,
@@ -22,7 +23,11 @@ class TransactionEditResult {
 
   /// Null means the transaction was deleted.
   final TransactionRecord? updated;
-  TransactionEditResult({required this.transactionId, this.updated});
+
+  /// The extra transactions made by splitting this one.
+  final List<String> addedIds;
+  TransactionEditResult(
+      {required this.transactionId, this.updated, this.addedIds = const []});
 }
 
 class AddTransactionPage extends StatefulWidget {
@@ -46,6 +51,23 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
   late TransactionType _selectedType;
   String? _selectedCategory;
   String? _selectedWalletId;
+
+  /// Paying from (or into) several wallets: each chosen one has its own
+  /// amount. The null key is Cash in Hand.
+  bool _split = false;
+  final Map<String?, TextEditingController> _parts = {};
+
+  bool get _splitting => _split && (!_isDebtCategory || _countsAsCash);
+
+  /// Turning split on while editing starts from what is already saved: its
+  /// wallet, holding the whole amount.
+  void _setSplit(bool on) => setState(() {
+        _split = on;
+        if (on && _isEditing && _parts.isEmpty) {
+          _parts[_selectedWalletId] =
+              TextEditingController(text: _amountController.text);
+        }
+      });
   late DateTime _selectedDate;
   bool _countsAsCash = true;
 
@@ -207,7 +229,6 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
           controller: categoryController,
           decoration: const InputDecoration(
             labelText: 'Category Name',
-            border: OutlineInputBorder(),
           ),
           autofocus: true,
         ),
@@ -235,6 +256,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     _descriptionController.dispose();
     _amountController.dispose();
     _contactController.dispose();
+    _clearParts();
     super.dispose();
   }
 
@@ -263,6 +285,13 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     }
   }
 
+  void _clearParts() {
+    for (final controller in _parts.values) {
+      controller.dispose();
+    }
+    _parts.clear();
+  }
+
   Future<void> _submitForm() async {
     if (_isSaving) return;
     if (!_formKey.currentState!.validate()) return;
@@ -278,52 +307,70 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     // always a real cash movement.
     final countsAsCash = _isDebtCategory ? _countsAsCash : true;
 
+    // A split is saved as one ordinary transaction per wallet.
+    final parts = _splitting
+        ? {
+            for (final part in _parts.entries)
+              part.key: double.parse(part.value.text.trim()),
+          }
+        : {_selectedWalletId: amount};
+    var shares = parts.entries.toList();
+
+    Future<void> moveWallet(String? walletId, double share) async {
+      if (walletId == null || !countsAsCash) return;
+      await _bumpWallet(
+          walletId, _selectedType == TransactionType.income ? share : -share);
+    }
+
+    TransactionRecord? updated;
     if (_isEditing) {
+      // The first part stays as the edited transaction.
+      final first = shares.first;
+      shares = shares.sublist(1);
       // Built directly (not via copyWith) so a non-debt category explicitly
       // clears any stale contact rather than copyWith's null-coalescing
       // silently preserving the old value.
-      final updated = TransactionRecord(
+      updated = TransactionRecord(
         id: widget.existingTransaction!.id,
         type: _selectedType,
         category: _selectedCategory!,
-        amount: amount,
+        amount: first.value,
         date: _selectedDate,
         description: description,
         contact: contact,
         countsAsCash: countsAsCash,
-        walletId: _selectedWalletId,
+        walletId: first.key,
       );
       await provider.updateTransaction(updated);
-      await _applyWalletAdjustment(
-        amount: amount,
-        type: _selectedType,
-        countsAsCash: countsAsCash,
-        previous: widget.existingTransaction,
-      );
-      if (!mounted) return;
-      showUndoSnackBar(ScaffoldMessenger.of(context), provider,
-          context.read<WalletProvider>());
-      Navigator.of(context).pop(
-        TransactionEditResult(transactionId: updated.id, updated: updated),
-      );
-      return;
+      await _reverseWalletEffect(widget.existingTransaction!);
+      await moveWallet(first.key, first.value);
     }
 
-    await provider.addTransaction(
-      type: _selectedType,
-      category: _selectedCategory!,
-      amount: amount,
-      date: _selectedDate,
-      description: description,
-      contact: contact,
-      countsAsCash: countsAsCash,
-      walletId: _selectedWalletId,
-    );
-    await _applyWalletAdjustment(
-      amount: amount,
-      type: _selectedType,
-      countsAsCash: countsAsCash,
-    );
+    final addedIds = <String>[];
+    for (final MapEntry(key: walletId, value: share) in shares) {
+      await provider.addTransaction(
+        type: _selectedType,
+        category: _selectedCategory!,
+        amount: share,
+        date: _selectedDate,
+        description: description,
+        contact: contact,
+        countsAsCash: countsAsCash,
+        walletId: walletId,
+      );
+      addedIds.add(provider.editLog.first.subject.id);
+      await moveWallet(walletId, share);
+    }
+
+    if (updated != null) {
+      if (!mounted) return;
+      showUndoSnackBar(ScaffoldMessenger.of(context), provider,
+          context.read<WalletProvider>(),
+          changes: 1 + addedIds.length);
+      Navigator.of(context).pop(TransactionEditResult(
+          transactionId: updated.id, updated: updated, addedIds: addedIds));
+      return;
+    }
 
     if (!mounted) return;
     FocusScope.of(context).unfocus();
@@ -346,6 +393,8 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
       _selectedDate = DateTime.now();
       _selectedCategory = null;
       _selectedWalletId = null;
+      _split = false;
+      _clearParts();
       _isSaving = false;
     });
   }
@@ -359,26 +408,12 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     }
   }
 
-  /// Applies the new wallet's balance delta for this save, first reversing
-  /// whatever delta [previous] (the transaction as it stood before this
-  /// edit) had applied - so editing a transaction's amount, type, or wallet
-  /// corrects the old wallet rather than double-counting on top of it.
-  /// [previous] is null when adding a new transaction (nothing to reverse).
-  Future<void> _applyWalletAdjustment({
-    required double amount,
-    required TransactionType type,
-    required bool countsAsCash,
-    TransactionRecord? previous,
-  }) async {
-    if (previous?.walletId != null && previous!.countsAsCash) {
-      final reverseDelta =
-          previous.isIncome ? -previous.amount : previous.amount;
-      await _bumpWallet(previous.walletId!, reverseDelta);
-    }
-    if (_selectedWalletId != null && countsAsCash) {
-      final delta = type == TransactionType.income ? amount : -amount;
-      await _bumpWallet(_selectedWalletId!, delta);
-    }
+  /// Takes back what [saved] did to its wallet, before it is changed or
+  /// removed.
+  Future<void> _reverseWalletEffect(TransactionRecord saved) async {
+    if (saved.walletId == null || !saved.countsAsCash) return;
+    await _bumpWallet(
+        saved.walletId!, saved.isIncome ? -saved.amount : saved.amount);
   }
 
   Future<void> _showTransactionDetails() async {
@@ -482,11 +517,7 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     final provider = Provider.of<FinanceProvider>(context, listen: false);
     final existing = widget.existingTransaction!;
     final id = existing.id;
-    if (existing.walletId != null && existing.countsAsCash) {
-      final reverseDelta =
-          existing.isIncome ? -existing.amount : existing.amount;
-      await _bumpWallet(existing.walletId!, reverseDelta);
-    }
+    await _reverseWalletEffect(existing);
     await provider.deleteTransaction(id);
     if (!mounted) return;
     showUndoSnackBar(ScaffoldMessenger.of(context), provider,
@@ -564,9 +595,6 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                       decoration: InputDecoration(
                         labelText: 'Date',
                         labelStyle: TextStyle(color: AppTheme.textColor),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -604,23 +632,14 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                   SizedBox(height: Responsive.spacing(context)),
                   TextFormField(
                     controller: _amountController,
+                    onChanged: (_) {
+                      if (_split) setState(() {});
+                    },
                     decoration: InputDecoration(
                       labelText: 'Amount',
                       labelStyle: TextStyle(color: AppTheme.textColor),
                       prefixText: 'Rs. ',
                       prefixStyle: TextStyle(color: AppTheme.textColor),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(
-                            color: AppTheme.textColor.withValues(alpha: 0.5)),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: AppTheme.accentColor),
-                      ),
                     ),
                     style: TextStyle(color: AppTheme.textColor),
                     keyboardType: TextInputType.number,
@@ -640,18 +659,6 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                     decoration: InputDecoration(
                       labelText: 'Description (optional)',
                       labelStyle: TextStyle(color: AppTheme.textColor),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(
-                            color: AppTheme.textColor.withValues(alpha: 0.5)),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: AppTheme.accentColor),
-                      ),
                     ),
                     style: TextStyle(color: AppTheme.textColor),
                   ),
@@ -668,9 +675,6 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                           decoration: InputDecoration(
                             labelText: 'Category',
                             labelStyle: TextStyle(color: AppTheme.textColor),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
                           ),
                           dropdownColor: AppTheme.secondaryColor,
                           items: _categories.map((String category) {
@@ -720,13 +724,27 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                           ),
                     ),
                     SizedBox(height: Responsive.smallSpacing(context)),
-                    WalletSelector(
-                      wallets: wallets,
-                      selectedWalletId: _selectedWalletId,
-                      onChanged: (walletId) => setState(
-                        () => _selectedWalletId = walletId,
-                      ),
+                    SwitchListTile(
+                      value: _split,
+                      onChanged: _setSplit,
+                      title: const Text('Split across wallets'),
+                      contentPadding: EdgeInsets.zero,
                     ),
+                    if (_splitting)
+                      SplitFields(
+                        wallets: context.watch<WalletProvider>().wallets,
+                        parts: _parts,
+                        total: double.tryParse(_amountController.text) ?? 0,
+                        onChanged: () => setState(() {}),
+                      )
+                    else
+                      WalletSelector(
+                        wallets: wallets,
+                        selectedWalletId: _selectedWalletId,
+                        onChanged: (walletId) => setState(
+                          () => _selectedWalletId = walletId,
+                        ),
+                      ),
                   ],
                   if (_isDebtCategory) ...[
                     SizedBox(height: Responsive.spacing(context)),
@@ -754,9 +772,6 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                           decoration: InputDecoration(
                             labelText: 'Contact',
                             labelStyle: TextStyle(color: AppTheme.textColor),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
                           ),
                           style: TextStyle(color: AppTheme.textColor),
                           onChanged: (value) => _contactController.text = value,
@@ -899,22 +914,20 @@ class _TypeChoiceButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(32),
       child: Container(
         height: Responsive.buttonHeight(context) * 1.2,
         decoration: BoxDecoration(
-          color: selected ? color.withValues(alpha: 0.15) : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: selected ? color : AppTheme.textColor.withValues(alpha: 0.4),
-            width: selected ? 2 : 1,
-          ),
+          color: selected
+              ? color.withValues(alpha: 0.2)
+              : AppTheme.textColor.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(32),
         ),
-        child: Column(
+        child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(icon, color: selected ? color : AppTheme.textColor),
-            const SizedBox(height: 4),
+            const SizedBox(width: 8),
             Text(
               label,
               style: TextStyle(

@@ -16,19 +16,27 @@ Future<void> undoEdit(
   }
 }
 
-/// Offers to take back the change that was just made.
+/// Offers to take back what was just done: the newest [changes] log entries,
+/// which are more than one when an edit split a transaction.
 void showUndoSnackBar(ScaffoldMessengerState messenger, FinanceProvider finance,
-    WalletProvider wallets) {
+    WalletProvider wallets,
+    {int changes = 1}) {
   if (finance.editLog.isEmpty) return;
-  final entry = finance.editLog.first;
+  final entries = finance.editLog.take(changes).toList();
+  final what = changes > 1 ? 'split' : entries.first.action.label.toLowerCase();
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
-      content: Text('Transaction ${entry.action.label.toLowerCase()}'),
+      content: Text('Transaction $what'),
       behavior: SnackBarBehavior.floating,
       duration: const Duration(seconds: 5),
       persist: false,
       action: SnackBarAction(
-          label: 'Undo', onPressed: () => undoEdit(finance, wallets, entry)),
+          label: 'Undo',
+          onPressed: () async {
+            for (final entry in entries) {
+              await undoEdit(finance, wallets, entry);
+            }
+          }),
     ));
 }

@@ -276,9 +276,10 @@ class AppTheme {
             borderRadius: BorderRadius.circular(16),
             borderSide: BorderSide.none,
           ),
+          // No outline on focus either: the cursor and label show it.
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: BorderSide(color: accentColor, width: 2),
+            borderSide: BorderSide.none,
           ),
           errorBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),

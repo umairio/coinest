@@ -7,7 +7,10 @@ import '../providers/finance_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
+import '../utils/banks.dart';
 import '../utils/wallet_style.dart';
+import 'widgets/bank_name_field.dart';
+import 'widgets/wallet_avatar.dart';
 
 class WalletsPage extends StatelessWidget {
   const WalletsPage({super.key});
@@ -97,20 +100,16 @@ class WalletsPage extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        TextFormField(
+                        BankNameField(
                           controller: nameController,
-                          decoration: const InputDecoration(
-                            labelText: 'Wallet name',
-                            border: OutlineInputBorder(),
-                          ),
-                          autofocus: true,
-                          textCapitalization: TextCapitalization.words,
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'Please enter a wallet name';
+                          onPicked: (bank) => setDialogState(
+                              () => selectedIconKey = bank.iconKey),
+                          onTyped: () => setDialogState(() {
+                            // The picked logo goes with the picked name.
+                            if (selectedIconKey.startsWith('bank:')) {
+                              selectedIconKey = 'account_balance_wallet';
                             }
-                            return null;
-                          },
+                          }),
                         ),
                         const SizedBox(height: 18),
                         Text(
@@ -348,7 +347,6 @@ class _WalletTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = walletColorFor(wallet.colorValue);
     final currency = NumberFormat.currency(
       symbol: 'Rs. ',
       locale: 'en_PK',
@@ -358,10 +356,7 @@ class _WalletTile extends StatelessWidget {
       margin: EdgeInsets.only(bottom: Responsive.smallSpacing(context)),
       child: ListTile(
         onTap: onEdit,
-        leading: CircleAvatar(
-          backgroundColor: color,
-          child: Icon(walletIconFor(wallet.iconKey), color: Colors.white),
-        ),
+        leading: WalletAvatar(wallet: wallet, radius: 20),
         title: Text(
           wallet.name,
           overflow: TextOverflow.ellipsis,
@@ -370,7 +365,7 @@ class _WalletTile extends StatelessWidget {
               ),
         ),
         subtitle: Text(
-          '${walletIconLabelFor(wallet.iconKey)}  |  ${currency.format(wallet.balance)}',
+          '${bankFor(wallet.name, wallet.iconKey) == null ? '${walletIconLabelFor(wallet.iconKey)}  |  ' : ''}${currency.format(wallet.balance)}',
           overflow: TextOverflow.ellipsis,
         ),
         trailing: Row(

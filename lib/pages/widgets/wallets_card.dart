@@ -6,8 +6,8 @@ import '../../providers/finance_provider.dart';
 import '../../providers/wallet_provider.dart';
 import '../../utils/responsive.dart';
 import '../../utils/theme.dart';
-import '../../utils/wallet_style.dart';
 import '../wallets_page.dart';
+import 'wallet_avatar.dart';
 
 /// Shows the manually-tracked wallets as a row of tappable app logos, plus a
 /// computed "Cash in Hand" total (all-time net worth minus what's sitting in
@@ -187,15 +187,7 @@ class _LogoChip extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          CircleAvatar(
-            radius: 22,
-            backgroundColor: walletColorFor(wallet.colorValue),
-            child: Icon(
-              walletIconFor(wallet.iconKey),
-              color: Colors.white,
-              size: 22,
-            ),
-          ),
+          WalletAvatar(wallet: wallet, radius: 22),
           const SizedBox(height: 4),
           // Shrinks a long name to fit instead of cutting it off.
           FittedBox(
@@ -228,17 +220,11 @@ class _WalletDetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = walletColorFor(wallet.colorValue);
     return SizedBox(
       width: double.infinity,
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 18,
-            backgroundColor: color,
-            child: Icon(walletIconFor(wallet.iconKey),
-                color: Colors.white, size: 18),
-          ),
+          WalletAvatar(wallet: wallet, radius: 18),
           const SizedBox(width: 10),
           Expanded(
             child: Text(

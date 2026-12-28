@@ -196,7 +196,6 @@ class _AddLedgerEntryPageState extends State<AddLedgerEntryPage> {
                     focusNode: focusNode,
                     decoration: const InputDecoration(
                       labelText: 'Contact',
-                      border: OutlineInputBorder(),
                     ),
                     onChanged: (value) => _contactController.text = value,
                     validator: (value) {
@@ -214,7 +213,6 @@ class _AddLedgerEntryPageState extends State<AddLedgerEntryPage> {
                 decoration: const InputDecoration(
                   labelText: 'Amount',
                   prefixText: 'Rs. ',
-                  border: OutlineInputBorder(),
                 ),
                 keyboardType: TextInputType.number,
                 validator: (value) {
@@ -233,7 +231,6 @@ class _AddLedgerEntryPageState extends State<AddLedgerEntryPage> {
                 child: InputDecorator(
                   decoration: const InputDecoration(
                     labelText: 'Date',
-                    border: OutlineInputBorder(),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -250,7 +247,6 @@ class _AddLedgerEntryPageState extends State<AddLedgerEntryPage> {
                 controller: _noteController,
                 decoration: const InputDecoration(
                   labelText: 'Note (optional)',
-                  border: OutlineInputBorder(),
                 ),
               ),
               SizedBox(height: Responsive.spacing(context)),

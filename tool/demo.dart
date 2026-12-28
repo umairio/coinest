@@ -1,4 +1,5 @@
-// Preview only: the real app, filled with made-up data.
+// Preview only: the real app, filled with made-up data, or with a CSV export
+// served to it: --dart-define=DATA_URL=http://127.0.0.1:8766/data.csv
 // Run with: flutter run -d chrome -t tool/demo.dart
 import 'dart:async';
 
@@ -8,8 +9,10 @@ import 'package:coinest/models/transaction_type.dart';
 import 'package:coinest/providers/finance_provider.dart';
 import 'package:coinest/providers/wallet_provider.dart';
 import 'package:coinest/utils/categories.dart';
+import 'package:csv/csv.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 void main() {
@@ -31,8 +34,45 @@ void main() {
     final wallets = context!.read<WalletProvider>();
     if (finance.isLoading || wallets.isLoading) return;
     timer.cancel();
-    await seed(finance, wallets);
+    const url = String.fromEnvironment('DATA_URL');
+    if (url.isEmpty) {
+      await seed(finance, wallets);
+    } else {
+      await load(finance, wallets,
+          await NetworkAssetBundle(Uri.parse(url)).loadString(''));
+    }
   });
+}
+
+/// Fills the app from an exported CSV.
+Future<void> load(
+    FinanceProvider finance, WalletProvider wallets, String csv) async {
+  final rows = const CsvToListConverter(shouldParseNumbers: false, eol: '\n')
+      .convert(csv.replaceAll('\r\n', '\n'));
+  final header = [for (final cell in rows.first) '$cell'];
+  await finance.clearAllData();
+  await finance.bulkImportTransactions([
+    for (final row in rows.skip(1))
+      if (row.length == header.length)
+        () {
+          String at(String name) => '${row[header.indexOf(name)]}';
+          return TransactionRecord(
+            id: at('ID'),
+            type: at('Type') == 'Income'
+                ? TransactionType.income
+                : TransactionType.expense,
+            category: at('Category'),
+            amount: double.parse(at('Amount')),
+            date: DateTime.parse(at('Date')),
+            description: at('Description'),
+            contact: at('Contact').isEmpty ? null : at('Contact'),
+            countsAsCash: at('CountsAsCash') != '0',
+          );
+        }(),
+  ]);
+  for (final (i, wallet) in wallets.wallets.indexed) {
+    await wallets.updateBalance(wallet.id, 3500.0 * (i + 1));
+  }
 }
 
 Future<void> seed(FinanceProvider finance, WalletProvider wallets) async {
