@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import 'dart:convert';
 import '../models/transaction_record.dart';
+import '../models/edit_log_entry.dart';
 import '../models/transaction_type.dart';
 import '../models/period_summary.dart';
 import '../models/ledger_contact_summary.dart';
@@ -34,6 +36,7 @@ class FinanceProvider with ChangeNotifier {
     await _migrateLegacyPrefsExpenses();
     await _loadAll();
     await _loadPlannedAmounts();
+    _loadEditLog();
     _isLoading = false;
     notifyListeners();
   }
@@ -83,6 +86,7 @@ class FinanceProvider with ChangeNotifier {
 
   /// Re-reads everything after a backup restore.
   Future<void> reload() async {
+    _loadEditLog();
     await _loadPlannedAmounts();
     await _loadAll();
   }
@@ -111,21 +115,27 @@ class FinanceProvider with ChangeNotifier {
       walletId: walletId,
     );
     await _dbHelper.insertTransaction(tx);
+    await _record(after: tx);
     await _loadAll();
   }
 
   Future<void> updateTransaction(TransactionRecord transaction) async {
+    final before = _byId(transaction.id);
     await _dbHelper.updateTransaction(transaction);
+    await _record(before: before, after: transaction);
     await _loadAll();
   }
 
   Future<void> deleteTransaction(String id) async {
+    final before = _byId(id);
     await _dbHelper.deleteTransaction(id);
+    if (before != null) await _record(before: before);
     await _loadAll();
   }
 
   Future<void> clearAllData() async {
     await _dbHelper.deleteAllTransactions();
+    await _clearEditLog();
     await _loadAll();
   }
 
@@ -136,6 +146,94 @@ class FinanceProvider with ChangeNotifier {
     final count = await _dbHelper.insertTransactions(transactions);
     await _loadAll();
     return count;
+  }
+
+  // ---- Edit log ----
+
+  static const _editLogKey = 'edit_log';
+  static const _editLogLimit = 100;
+  List<EditLogEntry> _editLog = [];
+
+  /// Changes made by hand, newest first. Imports and restores are not in it.
+  List<EditLogEntry> get editLog => List.unmodifiable(_editLog);
+
+  TransactionRecord? _byId(String id) {
+    for (final t in _all) {
+      if (t.id == id) return t;
+    }
+    return null;
+  }
+
+  void _loadEditLog() {
+    final raw = _prefs.getString(_editLogKey);
+    _editLog = raw == null
+        ? []
+        : [
+            for (final entry in jsonDecode(raw) as List)
+              EditLogEntry.fromJson(Map<String, dynamic>.from(entry as Map)),
+          ];
+  }
+
+  Future<void> _saveEditLog() => _prefs.setString(
+      _editLogKey, jsonEncode([for (final e in _editLog) e.toJson()]));
+
+  Future<void> _record(
+      {TransactionRecord? before, TransactionRecord? after}) async {
+    _editLog = [
+      EditLogEntry(
+          id: const Uuid().v4(),
+          at: DateTime.now(),
+          before: before,
+          after: after),
+      ..._editLog.take(_editLogLimit - 1),
+    ];
+    await _saveEditLog();
+  }
+
+  Future<void> _clearEditLog() async {
+    _editLog = [];
+    await _prefs.remove(_editLogKey);
+  }
+
+  /// Only while the transaction is still as the entry left it, so that undo
+  /// never overwrites a later change.
+  bool canUndo(EditLogEntry entry) {
+    if (entry.undone) return false;
+    final current = _byId(entry.subject.id);
+    final after = entry.after;
+    if (after == null) return current == null;
+    return current != null && mapEquals(current.toMap(), after.toMap());
+  }
+
+  /// Reverses [entry] and returns how much each wallet balance must change.
+  Future<Map<String, double>> undo(EditLogEntry entry) async {
+    if (!canUndo(entry)) return {};
+    final before = entry.before, after = entry.after;
+    if (before == null) {
+      await _dbHelper.deleteTransaction(after!.id);
+    } else if (after == null) {
+      await _dbHelper.insertTransaction(before);
+    } else {
+      await _dbHelper.updateTransaction(before);
+    }
+
+    final deltas = <String, double>{};
+    void move(TransactionRecord? t, int sign) {
+      final wallet = t?.walletId;
+      if (t == null || wallet == null || !t.countsAsCash) return;
+      final effect = t.isIncome ? t.amount : -t.amount;
+      deltas[wallet] = (deltas[wallet] ?? 0) + sign * effect;
+    }
+
+    move(after, -1);
+    move(before, 1);
+
+    _editLog = [
+      for (final e in _editLog) e.id == entry.id ? e.asUndone() : e,
+    ];
+    await _saveEditLog();
+    await _loadAll();
+    return deltas;
   }
 
   // ---- Raw access ----

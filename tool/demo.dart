@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:coinest/main.dart' as app;
+import 'package:coinest/models/transaction_record.dart';
 import 'package:coinest/models/transaction_type.dart';
 import 'package:coinest/providers/finance_provider.dart';
 import 'package:coinest/providers/wallet_provider.dart';
@@ -52,7 +53,7 @@ Future<void> seed(FinanceProvider finance, WalletProvider wallets) async {
           contact: contact,
           countsAsCash: cash);
 
-  const salary = [52000, 61000, 58000, 70000, 64000, 85000];
+  const salary = [82000, 91000, 88000, 99000, 94000, 115000];
   const rent = [18000, 26000, 37000, 22000, 31000, 20000];
   for (var i = 0; i < 6; i++) {
     final ago = 5 - i;
@@ -60,6 +61,13 @@ Future<void> seed(FinanceProvider finance, WalletProvider wallets) async {
     await add(TransactionType.expense, 'Home', rent[i], day(ago, 8), 'Rent');
     await add(TransactionType.expense, 'Food', 4200 + i * 350, day(ago, 2),
         'Grocery');
+  }
+
+  // Small daily spending, so the calendar has something to show.
+  for (var d = 1; d < 300; d++) {
+    if (d % 7 == 3 || d % 11 == 5) continue;
+    await add(TransactionType.expense, 'Food', 150 + (d * 137) % 1900,
+        day(0, d), 'Daily');
   }
 
   var n = 0;
@@ -96,6 +104,12 @@ Future<void> seed(FinanceProvider finance, WalletProvider wallets) async {
         TransactionType.expense, category, planned.toDouble());
   }
   await finance.setPlannedAmount(TransactionType.income, 'Salary', 90000);
+
+  TransactionRecord sample(String description) =>
+      finance.allTransactions.firstWhere((t) => t.description == description);
+  final slip = sample('Food sample');
+  await finance.updateTransaction(slip.copyWith(amount: slip.amount * 10));
+  await finance.deleteTransaction(sample('Fuel sample').id);
 
   for (final (i, wallet) in wallets.wallets.indexed) {
     await wallets.updateBalance(wallet.id, 3500.0 * (i + 1));

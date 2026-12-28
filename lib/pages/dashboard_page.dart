@@ -9,6 +9,7 @@ import 'add_transaction_page.dart';
 import 'widgets/balance_card.dart';
 import 'widgets/money_flow_chart.dart';
 import 'widgets/recent_activity_card.dart';
+import 'widgets/spending_calendar.dart';
 import 'widgets/wallets_card.dart';
 
 /// Home screen: balance, shortcuts, money in and out, wallets, latest
@@ -146,6 +147,8 @@ class _DashboardPageState extends State<DashboardPage> {
                 MoneyFlowChart(months: months),
                 SizedBox(height: Responsive.spacing(context)),
               ],
+              SpendingCalendar(transactions: financeProvider.allTransactions),
+              SizedBox(height: Responsive.spacing(context)),
               const WalletsCard(),
               SizedBox(height: Responsive.spacing(context)),
               if (recent.isNotEmpty) ...[

@@ -11,6 +11,7 @@ import '../services/database_helper.dart';
 import '../utils/categories.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
+import '../utils/undo.dart';
 import 'widgets/wallet_selector.dart';
 
 /// Returned via Navigator.pop when [AddTransactionPage] is used in edit mode,
@@ -85,6 +86,12 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
   @override
   void initState() {
     super.initState();
+    // A leftover "Undo" message would cover the Save button.
+    if (widget.existingTransaction != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ScaffoldMessenger.of(context).removeCurrentSnackBar();
+      });
+    }
     final existing = widget.existingTransaction;
     _selectedType = existing?.type ?? TransactionType.expense;
     _selectedCategory = existing?.category;
@@ -294,6 +301,8 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
         previous: widget.existingTransaction,
       );
       if (!mounted) return;
+      showUndoSnackBar(ScaffoldMessenger.of(context), provider,
+          context.read<WalletProvider>());
       Navigator.of(context).pop(
         TransactionEditResult(transactionId: updated.id, updated: updated),
       );
@@ -480,6 +489,8 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
     }
     await provider.deleteTransaction(id);
     if (!mounted) return;
+    showUndoSnackBar(ScaffoldMessenger.of(context), provider,
+        context.read<WalletProvider>());
     Navigator.of(context)
         .pop(TransactionEditResult(transactionId: id, updated: null));
   }

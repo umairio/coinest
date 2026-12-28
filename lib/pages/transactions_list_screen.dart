@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+
+import '../providers/finance_provider.dart';
 
 import '../models/transaction_record.dart';
 import '../utils/responsive.dart';
@@ -40,13 +43,6 @@ class _TransactionsListScreenState extends State<TransactionsListScreen> {
   late List<TransactionRecord> _transactions;
   _SortOption _sort = _SortOption.dateNewest;
 
-  @override
-  void initState() {
-    super.initState();
-    _transactions = List.of(widget.transactions);
-    _applySort();
-  }
-
   void _applySort() {
     switch (_sort) {
       case _SortOption.dateNewest:
@@ -78,34 +74,27 @@ class _TransactionsListScreenState extends State<TransactionsListScreen> {
       t.description.isEmpty ? t.category : t.description;
 
   void _setSort(_SortOption sort) {
-    setState(() {
-      _sort = sort;
-      _applySort();
-    });
+    setState(() => _sort = sort);
   }
 
-  Future<void> _editTransaction(TransactionRecord transaction) async {
-    final result = await Navigator.of(context).push<TransactionEditResult>(
-      MaterialPageRoute(
-        builder: (context) =>
-            AddTransactionPage(existingTransaction: transaction),
-      ),
-    );
-    if (result == null || !mounted) return;
-    setState(() {
-      if (result.updated == null) {
-        _transactions.removeWhere((t) => t.id == result.transactionId);
-      } else {
-        final index =
-            _transactions.indexWhere((t) => t.id == result.transactionId);
-        if (index != -1) _transactions[index] = result.updated!;
-      }
-      _applySort();
-    });
-  }
+  Future<void> _editTransaction(TransactionRecord transaction) =>
+      Navigator.of(context).push<TransactionEditResult>(
+        MaterialPageRoute(
+          builder: (context) =>
+              AddTransactionPage(existingTransaction: transaction),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
+    final current = {
+      for (final t in context.watch<FinanceProvider>().allTransactions) t.id: t
+    };
+    _transactions = [
+      for (final t in widget.transactions)
+        if (current[t.id] case final now?) now,
+    ];
+    _applySort();
     return Scaffold(
       appBar: AppBar(
         title: Text('Transactions for ${widget.periodLabel}'),

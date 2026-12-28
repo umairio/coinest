@@ -10,6 +10,7 @@ import '../utils/responsive.dart';
 import '../utils/theme.dart';
 import 'transactions_list_screen.dart';
 import 'widgets/category_progress_card.dart';
+import 'widgets/month_bar_chart.dart';
 import 'widgets/monthly_trend_charts.dart';
 
 enum ReportPeriod { monthly, quarterly, yearly, allTime, custom }
@@ -139,6 +140,14 @@ class _ReportsPageState extends State<ReportsPage> {
               SizedBox(height: Responsive.spacing(context)),
               _buildRangeNavigator(context),
               SizedBox(height: Responsive.spacing(context)),
+              if (_period == ReportPeriod.monthly) ...[
+                MonthBarChart(
+                  history: provider.getMonthlyHistory(),
+                  selected: _anchorDate,
+                  onSelected: (month) => setState(() => _anchorDate = month),
+                ),
+                SizedBox(height: Responsive.spacing(context)),
+              ],
               _buildIncomeCategoryProgress(context, summary),
               SizedBox(height: Responsive.spacing(context)),
               _buildExpenseCategoryProgress(context, summary),

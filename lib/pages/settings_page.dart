@@ -21,6 +21,7 @@ import '../utils/categories.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
 import 'widgets/theme_picker.dart';
+import 'edit_log_page.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -149,6 +150,7 @@ class _SettingsPageState extends State<SettingsPage> {
       final prefs = await SharedPreferences.getInstance();
       await _backupService.restoreBackup(utf8.decode(bytes), prefs);
       ThemeSettings.instance.load(prefs);
+      await prefs.remove('edit_log');
       await finance.reload();
       await wallets.reload();
 
@@ -415,6 +417,17 @@ class _SettingsPageState extends State<SettingsPage> {
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   SizedBox(height: Responsive.spacing(context)),
+                  ListTile(
+                    leading: Icon(Icons.history_rounded,
+                        color: AppTheme.accentColor),
+                    title: const Text('Edit log'),
+                    subtitle: const Text('See and undo your changes'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                          builder: (_) => const EditLogPage()),
+                    ),
+                  ),
                   _buildSettingTile(
                     icon: Icons.notifications,
                     title: 'Expense Reminders',
