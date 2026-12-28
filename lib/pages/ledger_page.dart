@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../models/ledger_contact_summary.dart';
 import '../providers/finance_provider.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
@@ -10,14 +11,48 @@ import 'contact_ledger_detail_page.dart';
 /// "Udhaar book" style ledger: one row per contact with a running debt
 /// balance (green = they owe the user, red = the user owes them), derived
 /// from transactions tagged with a contact under the debt categories.
-class LedgerPage extends StatelessWidget {
+class LedgerPage extends StatefulWidget {
   const LedgerPage({super.key});
+
+  @override
+  State<LedgerPage> createState() => _LedgerPageState();
+}
+
+enum _LedgerSort {
+  owesYou('Owes you'),
+  youOwe('You owe'),
+  name('Name');
+
+  const _LedgerSort(this.label);
+  final String label;
+}
+
+class _LedgerPageState extends State<LedgerPage> {
+  _LedgerSort _sort = _LedgerSort.owesYou;
+
+  /// By name, or by balance with the chosen side on top and largest first;
+  /// settled people then go last.
+  int _compare(LedgerContactSummary a, LedgerContactSummary b) {
+    final byName = a.contact.toLowerCase().compareTo(b.contact.toLowerCase());
+    if (_sort == _LedgerSort.name) return byName;
+    final side = _sort == _LedgerSort.owesYou ? 1 : -1;
+    int group(double balance) => balance == 0
+        ? 2
+        : balance * side > 0
+            ? 0
+            : 1;
+    final x = a.netReceivable, y = b.netReceivable;
+    final byGroup = group(x) - group(y);
+    if (byGroup != 0) return byGroup;
+    final bySize = y.abs().compareTo(x.abs());
+    return bySize != 0 ? bySize : byName;
+  }
 
   @override
   Widget build(BuildContext context) {
     return Consumer<FinanceProvider>(
       builder: (context, provider, child) {
-        final summaries = provider.ledgerSummaries;
+        final summaries = provider.ledgerSummaries..sort(_compare);
 
         double youWillGet = 0;
         double youWillGive = 0;
@@ -56,6 +91,27 @@ class LedgerPage extends StatelessWidget {
                   ],
                 ),
               ),
+              if (summaries.length > 1)
+                Padding(
+                  padding: EdgeInsets.only(
+                      left: Responsive.padding(context),
+                      right: Responsive.padding(context),
+                      bottom: Responsive.smallSpacing(context)),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final sort in _LedgerSort.values)
+                          ChoiceChip(
+                            label: Text(sort.label),
+                            selected: _sort == sort,
+                            onSelected: (_) => setState(() => _sort = sort),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
               Expanded(
                 child: summaries.isEmpty
                     ? _buildEmptyState(context)

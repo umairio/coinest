@@ -35,7 +35,6 @@ class _ReportsPageState extends State<ReportsPage> {
   bool _byName = false;
   DateTime _anchorDate = DateTime.now();
   DateTimeRange? _customRange;
-  bool _netSavingsHidden = false;
 
   /// Monday to Sunday.
   DateTimeRange _weekRangeFor(DateTime anchor) {
@@ -399,9 +398,6 @@ class _ReportsPageState extends State<ReportsPage> {
       title: label,
       income: summary.income,
       expenses: summary.expenses,
-      savedHidden: !_netSavingsHidden,
-      onToggleSaved: () =>
-          setState(() => _netSavingsHidden = !_netSavingsHidden),
       onPrevious: stepped
           ? () => _show(_period, _shifted(_period, _anchorDate, -1))
           : null,

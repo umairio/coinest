@@ -31,8 +31,6 @@ class FlowTile extends StatelessWidget {
       required this.expenses,
       required this.bars,
       required this.onPick,
-      required this.savedHidden,
-      required this.onToggleSaved,
       this.onPrevious,
       this.onNext});
 
@@ -41,8 +39,6 @@ class FlowTile extends StatelessWidget {
   final double expenses;
   final List<FlowBar> bars;
   final ValueChanged<DateTime> onPick;
-  final bool savedHidden;
-  final VoidCallback onToggleSaved;
 
   /// Null for periods that cannot be stepped through.
   final VoidCallback? onPrevious;
@@ -105,30 +101,14 @@ class FlowTile extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 4),
-            Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    savedHidden
-                        ? '***** saved'
-                        : saved >= 0
-                            ? '${_money.format(saved)} saved'
-                            : '${_money.format(-saved)} more out than in',
-                    style: text.headlineSmall?.copyWith(
-                        color: !savedHidden && saved < 0
-                            ? AppTheme.errorColor
-                            : null),
-                  ),
-                ),
-                IconButton(
-                  onPressed: onToggleSaved,
-                  tooltip: savedHidden ? 'Show savings' : 'Hide savings',
-                  icon: Icon(
-                      savedHidden ? Icons.visibility : Icons.visibility_off,
-                      size: 18),
-                ),
-              ],
+            Text(
+              saved >= 0
+                  ? '${_money.format(saved)} saved'
+                  : '${_money.format(-saved)} more out than in',
+              style: text.headlineSmall
+                  ?.copyWith(color: saved < 0 ? AppTheme.errorColor : null),
             ),
+            const SizedBox(height: 6),
             Wrap(spacing: 18, children: [
               _key(
                   context, AppTheme.incomeColor, 'In ${_money.format(income)}'),

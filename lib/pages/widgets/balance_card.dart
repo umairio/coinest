@@ -10,7 +10,7 @@ final _money =
 final _plain =
     NumberFormat.decimalPatternDigits(locale: 'en_PK', decimalDigits: 0);
 
-/// The headline of the home screen: total balance, with this month's money
+/// The headline of the home screen: what was saved this month, with the money
 /// in and out underneath.
 class BalanceCard extends StatelessWidget {
   const BalanceCard({super.key, required this.provider});
@@ -19,6 +19,8 @@ class BalanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final saved =
+        provider.totalIncomeThisMonth - provider.totalExpensesThisMonth;
     final accent = AppTheme.accentColor;
     Widget circle(double size) => DecoratedBox(
           decoration: BoxDecoration(
@@ -53,14 +55,12 @@ class BalanceCard extends StatelessWidget {
               children: [
                 FittedBox(
                   child: Text(
-                    _money.format(provider.totalNetWorth),
-                    style: Theme.of(context)
-                        .textTheme
-                        .displaySmall
-                        ?.copyWith(color: accent),
+                    _money.format(saved),
+                    style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                        color: saved < 0 ? AppTheme.errorColor : accent),
                   ),
                 ),
-                Text('Total balance',
+                Text('Saved this month',
                     style: TextStyle(color: AppTheme.mutedTextColor)),
                 const SizedBox(height: 16),
                 Row(
