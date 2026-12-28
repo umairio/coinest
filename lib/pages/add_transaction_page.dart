@@ -12,6 +12,7 @@ import '../utils/categories.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
 import '../utils/undo.dart';
+import 'widgets/description_suggestions.dart';
 import 'widgets/split_fields.dart';
 import 'widgets/wallet_selector.dart';
 
@@ -661,6 +662,11 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
                       labelStyle: TextStyle(color: AppTheme.textColor),
                     ),
                     style: TextStyle(color: AppTheme.textColor),
+                  ),
+                  DescriptionSuggestions(
+                    controller: _descriptionController,
+                    transactions:
+                        context.watch<FinanceProvider>().allTransactions,
                   ),
                   SizedBox(height: Responsive.spacing(context)),
                   Row(

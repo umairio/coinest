@@ -3,6 +3,20 @@ import 'package:intl/intl.dart';
 import '../../utils/responsive.dart';
 import '../../utils/theme.dart';
 
+/// Told apart on the dark themes; repeats after the last one.
+const _shares = [
+  Color(0xFF4DD0B1),
+  Color(0xFF64B5F6),
+  Color(0xFFFFB74D),
+  Color(0xFFBA68C8),
+  Color(0xFFFF8A80),
+  Color(0xFFDCE775),
+  Color(0xFF4DD0E1),
+  Color(0xFFF06292),
+  Color(0xFFA1887F),
+  Color(0xFF90A4AE),
+];
+
 class CategoryProgressRow {
   final String category;
   final double amount;
@@ -93,80 +107,90 @@ class CategoryProgressCard extends StatelessWidget {
                 child: Text(emptyMessage,
                     style: Theme.of(context).textTheme.bodyMedium),
               ),
-            if (rows.isNotEmpty) SizedBox(height: Responsive.spacing(context)),
-            ...rows.map((row) {
-              final content = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        row.category,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                      Row(
-                        children: [
-                          Text(
-                            NumberFormat.currency(
-                              symbol: 'Rs. ',
-                              locale: 'en_PK',
-                              decimalDigits: 0,
-                            ).format(row.amount),
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: row.color,
-                                ),
-                          ),
-                          if (row.onEdit != null) ...[
-                            SizedBox(width: Responsive.smallSpacing(context)),
-                            InkWell(
-                              onTap: row.onEdit,
-                              child: Icon(
-                                Icons.edit,
-                                size: 16,
-                                color: AppTheme.accentColor,
-                              ),
-                            ),
-                          ],
-                          if (row.onTap != null) ...[
-                            SizedBox(width: Responsive.smallSpacing(context)),
-                            Icon(
-                              Icons.chevron_right,
-                              size: 16,
-                              color: AppTheme.textColor.withValues(alpha: 0.4),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: Responsive.smallSpacing(context) / 2),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: row.ratio.clamp(0, 1),
-                      backgroundColor: row.color.withValues(alpha: 0.2),
-                      valueColor: AlwaysStoppedAnimation(row.color),
-                      minHeight: 6,
-                    ),
-                  ),
-                ],
-              );
-
-              return Padding(
-                padding: EdgeInsets.only(bottom: Responsive.spacing(context)),
-                child: row.onTap == null
-                    ? content
-                    : InkWell(onTap: row.onTap, child: content),
-              );
-            }),
+            if (rows.isNotEmpty) ..._split(context),
           ],
         ),
       ),
     );
+  }
+
+  /// One bar shared by all the categories, largest first, then a line each.
+  List<Widget> _split(BuildContext context) {
+    final sorted = [...rows]..sort((a, b) => b.amount.compareTo(a.amount));
+    final money = NumberFormat.currency(
+        symbol: 'Rs. ', locale: 'en_PK', decimalDigits: 0);
+    final text = Theme.of(context).textTheme;
+    Color colorAt(int i) => _shares[i % _shares.length];
+
+    return [
+      SizedBox(height: Responsive.spacing(context)),
+      ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+          height: 14,
+          child: Row(
+            children: [
+              for (final (i, row) in sorted.indexed)
+                if (row.ratio > 0)
+                  Expanded(
+                    // Never so thin that a category disappears.
+                    flex: (row.ratio * 1000).round().clamp(8, 1000),
+                    child: Container(
+                      margin: const EdgeInsets.only(right: 1),
+                      color: colorAt(i),
+                    ),
+                  ),
+            ],
+          ),
+        ),
+      ),
+      SizedBox(height: Responsive.smallSpacing(context)),
+      for (final (i, row) in sorted.indexed)
+        InkWell(
+          onTap: row.onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration:
+                      BoxDecoration(color: colorAt(i), shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(row.category,
+                      overflow: TextOverflow.ellipsis, style: text.bodyMedium),
+                ),
+                Text(
+                  row.ratio > 0 && row.ratio < 0.01
+                      ? '<1%'
+                      : '${(row.ratio * 100).round()}%',
+                  style: text.bodySmall,
+                ),
+                const SizedBox(width: 12),
+                Text(money.format(row.amount),
+                    style: text.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.bold, color: row.color)),
+                if (row.onEdit != null) ...[
+                  SizedBox(width: Responsive.smallSpacing(context)),
+                  InkWell(
+                    onTap: row.onEdit,
+                    child:
+                        Icon(Icons.edit, size: 16, color: AppTheme.accentColor),
+                  ),
+                ],
+                if (row.onTap != null) ...[
+                  SizedBox(width: Responsive.smallSpacing(context)),
+                  Icon(Icons.chevron_right,
+                      size: 16,
+                      color: AppTheme.textColor.withValues(alpha: 0.4)),
+                ],
+              ],
+            ),
+          ),
+        ),
+    ];
   }
 }

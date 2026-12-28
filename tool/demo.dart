@@ -12,7 +12,8 @@ import 'package:coinest/utils/categories.dart';
 import 'package:csv/csv.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+// ignore: depend_on_referenced_packages
+import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
 void main() {
@@ -38,8 +39,7 @@ void main() {
     if (url.isEmpty) {
       await seed(finance, wallets);
     } else {
-      await load(finance, wallets,
-          await NetworkAssetBundle(Uri.parse(url)).loadString(''));
+      await load(finance, wallets, await http.read(Uri.parse(url)));
     }
   });
 }

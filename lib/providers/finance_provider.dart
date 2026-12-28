@@ -126,6 +126,18 @@ class FinanceProvider with ChangeNotifier {
     await _loadAll();
   }
 
+  /// Sets new descriptions by transaction id. Kept out of the edit log: one
+  /// rename can touch hundreds of rows and would push everything else out.
+  Future<void> renameDescriptions(Map<String, String> byId) async {
+    for (final MapEntry(key: id, value: description) in byId.entries) {
+      final current = _byId(id);
+      if (current == null) continue;
+      await _dbHelper
+          .updateTransaction(current.copyWith(description: description));
+    }
+    await _loadAll();
+  }
+
   Future<void> deleteTransaction(String id) async {
     final before = _byId(id);
     await _dbHelper.deleteTransaction(id);

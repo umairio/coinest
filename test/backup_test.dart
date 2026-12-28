@@ -38,8 +38,8 @@ void main() {
       'notifications_enabled': true,
     });
     final prefs = await SharedPreferences.getInstance();
-    await db.insertWallet(Wallet(
-        id: 'custom', name: 'My bank', balance: 1234.5, sortOrder: 9));
+    await db.insertWallet(
+        Wallet(id: 'custom', name: 'My bank', balance: 1234.5, sortOrder: 9));
     await db.insertTransaction(TransactionRecord(
       id: 'a',
       type: TransactionType.expense,

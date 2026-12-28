@@ -14,7 +14,12 @@ class MonthBarChart extends StatefulWidget {
       required this.history,
       required this.selected,
       required this.onSelected,
-      this.today});
+      this.today,
+      this.showIncome = true,
+      this.showExpenses = true});
+
+  final bool showIncome;
+  final bool showExpenses;
 
   /// Months that have transactions, in any order.
   final List<PeriodSummary> history;
@@ -118,11 +123,14 @@ class _MonthBarChartState extends State<MonthBarChart> {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
-                                  bar(data?.income ?? 0, AppTheme.incomeColor,
-                                      picked),
-                                  const SizedBox(width: 3),
-                                  bar(data?.expenses ?? 0, AppTheme.errorColor,
-                                      picked),
+                                  if (widget.showIncome)
+                                    bar(data?.income ?? 0, AppTheme.incomeColor,
+                                        picked),
+                                  if (widget.showIncome && widget.showExpenses)
+                                    const SizedBox(width: 3),
+                                  if (widget.showExpenses)
+                                    bar(data?.expenses ?? 0,
+                                        AppTheme.errorColor, picked),
                                 ],
                               ),
                             ),

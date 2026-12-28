@@ -3,17 +3,23 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../models/monthly_trend_point.dart';
-import '../models/transaction_record.dart';
 import '../models/transaction_type.dart';
+import '../models/period_summary.dart';
 import '../providers/finance_provider.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
+import 'spend_detail_page.dart';
 import 'transactions_list_screen.dart';
+import 'widgets/day_views.dart';
+import 'widgets/flow_tile.dart';
+import 'widgets/spending_calendar.dart';
+import '../utils/spend_stats.dart';
+import 'widgets/month_grid.dart';
+import 'widgets/names_view.dart';
 import 'widgets/category_progress_card.dart';
-import 'widgets/month_bar_chart.dart';
 import 'widgets/monthly_trend_charts.dart';
 
-enum ReportPeriod { monthly, quarterly, yearly, allTime, custom }
+enum ReportPeriod { weekly, monthly, quarterly, yearly, allTime, custom }
 
 class ReportsPage extends StatefulWidget {
   const ReportsPage({super.key});
@@ -24,9 +30,21 @@ class ReportsPage extends StatefulWidget {
 
 class _ReportsPageState extends State<ReportsPage> {
   ReportPeriod _period = ReportPeriod.monthly;
+
+  /// Grouped by description instead of by category.
+  bool _byName = false;
   DateTime _anchorDate = DateTime.now();
   DateTimeRange? _customRange;
   bool _netSavingsHidden = false;
+
+  /// Monday to Sunday.
+  DateTimeRange _weekRangeFor(DateTime anchor) {
+    final monday = anchor.day - anchor.weekday + 1;
+    return DateTimeRange(
+      start: DateTime(anchor.year, anchor.month, monday),
+      end: DateTime(anchor.year, anchor.month, monday + 6, 23, 59, 59),
+    );
+  }
 
   DateTimeRange _quarterRangeFor(DateTime anchor) {
     final qStartMonth = ((anchor.month - 1) ~/ 3) * 3 + 1;
@@ -44,6 +62,8 @@ class _ReportsPageState extends State<ReportsPage> {
 
   DateTimeRange _currentRange(FinanceProvider provider) {
     switch (_period) {
+      case ReportPeriod.weekly:
+        return _weekRangeFor(_anchorDate);
       case ReportPeriod.monthly:
         return provider.monthRange(_anchorDate);
       case ReportPeriod.quarterly:
@@ -60,6 +80,10 @@ class _ReportsPageState extends State<ReportsPage> {
 
   String _currentLabel() {
     switch (_period) {
+      case ReportPeriod.weekly:
+        final week = _weekRangeFor(_anchorDate);
+        return '${DateFormat('d MMM').format(week.start)} - '
+            '${DateFormat('d MMM').format(week.end)}';
       case ReportPeriod.monthly:
         return DateFormat('MMMM yyyy').format(_anchorDate);
       case ReportPeriod.quarterly:
@@ -79,6 +103,10 @@ class _ReportsPageState extends State<ReportsPage> {
   void _step(int direction) {
     setState(() {
       switch (_period) {
+        case ReportPeriod.weekly:
+          _anchorDate = DateTime(_anchorDate.year, _anchorDate.month,
+              _anchorDate.day + 7 * direction);
+          break;
         case ReportPeriod.monthly:
           _anchorDate =
               DateTime(_anchorDate.year, _anchorDate.month + direction, 1);
@@ -125,7 +153,8 @@ class _ReportsPageState extends State<ReportsPage> {
         final range = _currentRange(provider);
         final label = _currentLabel();
         final summary = provider.summarizeRange(range, label: label);
-        final showTrends = _period != ReportPeriod.monthly;
+        final showTrends =
+            _period != ReportPeriod.monthly && _period != ReportPeriod.weekly;
         final trendPoints = showTrends
             ? provider.monthlyTrendForRange(range)
             : const <MonthlyTrendPoint>[];
@@ -136,28 +165,44 @@ class _ReportsPageState extends State<ReportsPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Category')),
+                  ButtonSegment(value: true, label: Text('Names')),
+                ],
+                selected: {_byName},
+                showSelectedIcon: false,
+                onSelectionChanged: (picked) =>
+                    setState(() => _byName = picked.first),
+              ),
+              SizedBox(height: Responsive.spacing(context)),
               _buildPeriodSelector(context),
-              SizedBox(height: Responsive.spacing(context)),
-              _buildRangeNavigator(context),
-              SizedBox(height: Responsive.spacing(context)),
-              if (_period == ReportPeriod.monthly) ...[
-                MonthBarChart(
-                  history: provider.getMonthlyHistory(),
-                  selected: _anchorDate,
-                  onSelected: (month) => setState(() => _anchorDate = month),
-                ),
+              if (_byName) ...[
                 SizedBox(height: Responsive.spacing(context)),
+                _buildRangeNavigator(context),
               ],
-              _buildIncomeCategoryProgress(context, summary),
               SizedBox(height: Responsive.spacing(context)),
-              _buildExpenseCategoryProgress(context, summary),
-              SizedBox(height: Responsive.spacing(context)),
-              _buildNetSavingsCard(context, summary),
-              if (showTrends) ...[
+              if (_byName)
+                NamesView(
+                  transactions: provider.allTransactions,
+                  range: _period == ReportPeriod.allTime ? null : range,
+                  periodLabel: label,
+                )
+              else ...[
+                _buildFlowTile(provider, summary, label),
                 SizedBox(height: Responsive.spacing(context)),
-                SavingsTrendCard(points: trendPoints),
+                _buildContributions(provider, summary, range),
                 SizedBox(height: Responsive.spacing(context)),
-                BalanceTrendCard(points: trendPoints),
+                _buildIncomeCategoryProgress(context, summary),
+                SizedBox(height: Responsive.spacing(context)),
+                _buildExpenseCategoryProgress(context, summary),
+                SizedBox(height: Responsive.spacing(context)),
+                if (showTrends) ...[
+                  SizedBox(height: Responsive.spacing(context)),
+                  SavingsTrendCard(points: trendPoints),
+                  SizedBox(height: Responsive.spacing(context)),
+                  BalanceTrendCard(points: trendPoints),
+                ],
               ],
             ],
           ),
@@ -168,6 +213,7 @@ class _ReportsPageState extends State<ReportsPage> {
 
   Widget _buildPeriodSelector(BuildContext context) {
     const periods = [
+      (value: ReportPeriod.weekly, label: 'Weekly'),
       (value: ReportPeriod.monthly, label: 'Monthly'),
       (value: ReportPeriod.quarterly, label: 'Quarterly'),
       (value: ReportPeriod.yearly, label: 'Yearly'),
@@ -198,7 +244,8 @@ class _ReportsPageState extends State<ReportsPage> {
   }
 
   Widget _buildRangeNavigator(BuildContext context) {
-    final showChevrons = _period == ReportPeriod.monthly ||
+    final showChevrons = _period == ReportPeriod.weekly ||
+        _period == ReportPeriod.monthly ||
         _period == ReportPeriod.quarterly ||
         _period == ReportPeriod.yearly;
     return Row(
@@ -243,8 +290,7 @@ class _ReportsPageState extends State<ReportsPage> {
         amount: e.value,
         ratio: ratio,
         color: AppTheme.errorColor,
-        onTap: () => _openCategoryTransactions(
-            context, summary, e.key, TransactionType.expense),
+        onTap: () => _openCategory(context, e.key, TransactionType.expense),
       );
     }).toList();
 
@@ -268,8 +314,7 @@ class _ReportsPageState extends State<ReportsPage> {
         amount: e.value,
         ratio: ratio,
         color: AppTheme.incomeColor,
-        onTap: () => _openCategoryTransactions(
-            context, summary, e.key, TransactionType.income),
+        onTap: () => _openCategory(context, e.key, TransactionType.income),
       );
     }).toList();
 
@@ -283,59 +328,158 @@ class _ReportsPageState extends State<ReportsPage> {
     );
   }
 
-  void _openCategoryTransactions(BuildContext context, dynamic summary,
-      String category, TransactionType type) {
-    final transactions = (summary.transactions as List)
-        .cast<TransactionRecord>()
-        .where((t) => t.category == category && t.type == type)
-        .toList();
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => TransactionsListScreen(
-          periodLabel: '$category - ${summary.label}',
-          transactions: transactions,
-        ),
-      ),
+  /// The period [steps] away from the one holding [date].
+  DateTime _shifted(ReportPeriod period, DateTime date, int steps) =>
+      switch (period) {
+        ReportPeriod.weekly =>
+          DateTime(date.year, date.month, date.day + 7 * steps),
+        ReportPeriod.quarterly => DateTime(date.year, date.month + 3 * steps),
+        ReportPeriod.yearly => DateTime(date.year + steps),
+        _ => DateTime(date.year, date.month + steps),
+      };
+
+  DateTimeRange _rangeOf(
+          FinanceProvider provider, ReportPeriod period, DateTime date) =>
+      switch (period) {
+        ReportPeriod.weekly => _weekRangeFor(date),
+        ReportPeriod.quarterly => _quarterRangeFor(date),
+        ReportPeriod.yearly => _yearRangeFor(date),
+        _ => provider.monthRange(date),
+      };
+
+  /// What a tap on a bar or square opens: all-time goes to years, and custom
+  /// ranges to months.
+  void _show(ReportPeriod period, DateTime date) => setState(() {
+        _period = period;
+        _anchorDate = date;
+      });
+
+  Widget _buildFlowTile(
+      FinanceProvider provider, PeriodSummary summary, String label) {
+    final now = DateTime.now();
+    final stepped =
+        _period != ReportPeriod.allTime && _period != ReportPeriod.custom;
+    final barPeriod = switch (_period) {
+      ReportPeriod.allTime => ReportPeriod.yearly,
+      ReportPeriod.custom => ReportPeriod.monthly,
+      final period => period,
+    };
+
+    final starts = <DateTime>[];
+    DateTime startOf(DateTime d) => _rangeOf(provider, barPeriod, d).start;
+    if (stepped) {
+      // Six periods ending now, unless an older one is being looked at.
+      final picked = startOf(_anchorDate);
+      var last = startOf(now);
+      if (picked.isBefore(startOf(_shifted(barPeriod, last, -5))) ||
+          picked.isAfter(last)) {
+        last = picked;
+      }
+      for (var i = 5; i >= 0; i--) {
+        starts.add(startOf(_shifted(barPeriod, last, -i)));
+      }
+    } else {
+      final end = summary.range.end;
+      for (var d = startOf(summary.range.start);
+          !d.isAfter(end);
+          d = startOf(_shifted(barPeriod, d, 1))) {
+        starts.add(d);
+      }
+      if (starts.length > 6) starts.removeRange(0, starts.length - 6);
+    }
+
+    final format = switch (barPeriod) {
+      ReportPeriod.weekly => DateFormat('d MMM'),
+      ReportPeriod.quarterly => DateFormat('QQQ yy'),
+      ReportPeriod.yearly => DateFormat('yyyy'),
+      _ => DateFormat('MMM'),
+    };
+
+    return FlowTile(
+      title: label,
+      income: summary.income,
+      expenses: summary.expenses,
+      savedHidden: !_netSavingsHidden,
+      onToggleSaved: () =>
+          setState(() => _netSavingsHidden = !_netSavingsHidden),
+      onPrevious: stepped
+          ? () => _show(_period, _shifted(_period, _anchorDate, -1))
+          : null,
+      onNext: stepped
+          ? () => _show(_period, _shifted(_period, _anchorDate, 1))
+          : null,
+      bars: [
+        for (final start in starts)
+          () {
+            final one =
+                provider.summarizeRange(_rangeOf(provider, barPeriod, start));
+            return FlowBar(
+              start: start,
+              label: format.format(start),
+              income: one.income,
+              expenses: one.expenses,
+              picked: stepped && start == startOf(_anchorDate),
+            );
+          }(),
+      ],
+      onPick: (start) => _show(barPeriod, start),
     );
   }
 
-  Widget _buildNetSavingsCard(BuildContext context, dynamic summary) {
-    final netSavings = summary.netSavings as double;
-    final color = netSavings >= 0 ? AppTheme.incomeColor : AppTheme.errorColor;
-    final currency = NumberFormat.currency(
-        symbol: 'Rs. ', locale: 'en_PK', decimalDigits: 0);
-    return Card(
-      child: Padding(
-        padding: EdgeInsets.all(Responsive.padding(context)),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text('Net Savings', style: Theme.of(context).textTheme.titleMedium),
-            Row(
-              children: [
-                Text(
-                  _netSavingsHidden ? currency.format(netSavings) : '*****',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: color,
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
-                SizedBox(width: Responsive.smallSpacing(context)),
-                InkWell(
-                  onTap: () =>
-                      setState(() => _netSavingsHidden = !_netSavingsHidden),
-                  child: Icon(
-                    _netSavingsHidden ? Icons.visibility_off : Icons.visibility,
-                    size: Responsive.iconSize(context) * 0.8,
-                    color: AppTheme.textColor.withValues(alpha: 0.6),
-                  ),
-                ),
-              ],
+  /// The contribution grid that suits the length of the period.
+  Widget _buildContributions(
+      FinanceProvider provider, PeriodSummary summary, DateTimeRange range) {
+    final stats = SpendStats(summary.transactions.where((t) => t.isExpense));
+    final days = range.duration.inDays;
+
+    if (_period == ReportPeriod.quarterly || _period == ReportPeriod.yearly) {
+      final now = DateTime.now();
+      return SpendingCalendar(
+        key: ValueKey(range),
+        transactions: stats.transactions,
+        today: range.end.isBefore(now) ? range.end : now,
+      );
+    }
+    if (_period == ReportPeriod.allTime || days > 31) {
+      return MonthGrid(
+        months: stats.months,
+        selected: DateTime(DateTime.now().year, DateTime.now().month),
+        onSelected: (month) => _show(ReportPeriod.monthly, month),
+      );
+    }
+    return DayGrid(
+      range: range,
+      days: stats.days,
+      selected: null,
+      onSelected: (day) {
+        final onDay = stats.days[day];
+        if (onDay == null) return;
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => TransactionsListScreen(
+              periodLabel: DateFormat('EEEE, d MMMM').format(day),
+              transactions: onDay.transactions,
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
+
+  void _openCategory(
+          BuildContext context, String category, TransactionType type) =>
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => SpendDetailPage.category(
+            category,
+            type,
+            range: _period == ReportPeriod.allTime
+                ? null
+                : _currentRange(context.read<FinanceProvider>()),
+            periodLabel: _currentLabel(),
+          ),
+        ),
+      );
 }
