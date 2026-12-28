@@ -399,246 +399,165 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  void _confirmClear() => showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Clear All Data'),
+          content: const Text(
+            'Are you sure you want to clear all your expenses and income data? This action cannot be undone.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                Provider.of<FinanceProvider>(context, listen: false)
+                    .clearAllData();
+                Navigator.pop(context);
+                _showSnack('All data cleared');
+              },
+              child:
+                  Text('Clear', style: TextStyle(color: AppTheme.errorColor)),
+            ),
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: EdgeInsets.all(Responsive.padding(context)),
-      child: Column(
+    return ListView(
+      padding: EdgeInsets.all(Responsive.padding(context)) +
+          EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+      children: [
+        _section('General', [
+          SettingsRow(
+            icon: Icons.history_rounded,
+            title: 'Edit log',
+            subtitle: 'See and undo your changes',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const EditLogPage()),
+            ),
+          ),
+          SettingsRow(
+            icon: Icons.notifications_outlined,
+            title: 'Expense reminders',
+            subtitle: 'Get notified to add daily expenses',
+            trailing: Switch(
+              value: _isNotificationsEnabled,
+              onChanged: _toggleNotifications,
+              activeThumbColor: AppTheme.accentColor,
+            ),
+            onTap: () => _toggleNotifications(!_isNotificationsEnabled),
+          ),
+        ]),
+        _section('Theme', const [
+          Padding(padding: EdgeInsets.all(16), child: ThemePicker()),
+        ]),
+        _section('Backup', [
+          SettingsRow(
+            icon: Icons.save_outlined,
+            title: 'Full backup',
+            subtitle: 'Save everything to Downloads',
+            onTap: _createBackup,
+          ),
+          SettingsRow(
+            icon: Icons.restore,
+            title: 'Restore backup',
+            subtitle: 'Replace everything with a backup',
+            onTap: _restoreBackup,
+          ),
+        ]),
+        _section('CSV', [
+          SettingsRow(
+            icon: Icons.file_upload_outlined,
+            title: 'Export to CSV',
+            subtitle: 'Your transactions as a spreadsheet',
+            onTap: _exportData,
+          ),
+          SettingsRow(
+            icon: Icons.file_download_outlined,
+            title: 'Import from CSV',
+            subtitle: 'Add to or replace your transactions',
+            onTap: _importCSV,
+          ),
+        ]),
+        _section('Danger zone', [
+          SettingsRow(
+            icon: Icons.delete_outline,
+            title: 'Clear all data',
+            subtitle: 'Cannot be undone',
+            color: AppTheme.errorColor,
+            onTap: _confirmClear,
+          ),
+        ]),
+        const SizedBox(height: 24),
+        Text('Coinest $appVersion',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall),
+      ],
+    );
+  }
+
+  /// A heading over one card holding its rows.
+  Widget _section(String title, List<Widget> rows) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Card(
-            child: Padding(
-              padding: EdgeInsets.all(Responsive.padding(context)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'App Settings',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  SizedBox(height: Responsive.spacing(context)),
-                  ListTile(
-                    leading: Icon(Icons.history_rounded,
-                        color: AppTheme.accentColor),
-                    title: const Text('Edit log'),
-                    subtitle: const Text('See and undo your changes'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                          builder: (_) => const EditLogPage()),
-                    ),
-                  ),
-                  _buildSettingTile(
-                    icon: Icons.notifications,
-                    title: 'Expense Reminders',
-                    subtitle: 'Get notified to add daily expenses',
-                    value: _isNotificationsEnabled,
-                    onChanged: _toggleNotifications,
-                  ),
-                  SizedBox(height: Responsive.spacing(context)),
-                  SizedBox(
-                    height: Responsive.buttonHeight(context),
-                    child: ElevatedButton.icon(
-                      onPressed: _exportData,
-                      icon: const Icon(Icons.download),
-                      label: const Text('Export Data to CSV'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.accentColor,
-                        foregroundColor: AppTheme.primaryColor,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: Responsive.spacing(context)),
-                  SizedBox(
-                    height: Responsive.buttonHeight(context),
-                    child: ElevatedButton.icon(
-                      onPressed: _importCSV,
-                      icon: const Icon(Icons.upload_file),
-                      label: const Text('Import Data from CSV'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.accentColor,
-                        foregroundColor: AppTheme.primaryColor,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: Responsive.spacing(context)),
-                  SizedBox(
-                    height: Responsive.buttonHeight(context),
-                    child: ElevatedButton.icon(
-                      onPressed: _createBackup,
-                      icon: const Icon(Icons.save),
-                      label: const Text('Full Backup'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.accentColor,
-                        foregroundColor: AppTheme.primaryColor,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: Responsive.spacing(context)),
-                  SizedBox(
-                    height: Responsive.buttonHeight(context),
-                    child: ElevatedButton.icon(
-                      onPressed: _restoreBackup,
-                      icon: const Icon(Icons.restore),
-                      label: const Text('Restore Backup'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.accentColor,
-                        foregroundColor: AppTheme.primaryColor,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: Responsive.spacing(context)),
-                  SizedBox(
-                    height: Responsive.buttonHeight(context),
-                    child: ElevatedButton(
-                      onPressed: () {
-                        showDialog(
-                          context: context,
-                          builder: (context) => AlertDialog(
-                            title: const Text('Clear All Data'),
-                            content: const Text(
-                              'Are you sure you want to clear all your expenses and income data? This action cannot be undone.',
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(context),
-                                child: const Text('Cancel'),
-                              ),
-                              TextButton(
-                                onPressed: () {
-                                  final provider = Provider.of<FinanceProvider>(
-                                    context,
-                                    listen: false,
-                                  );
-                                  provider.clearAllData();
-                                  Navigator.pop(context);
-                                  _showSnack('All data cleared');
-                                },
-                                child: Text(
-                                  'Clear',
-                                  style: TextStyle(color: AppTheme.errorColor),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.errorColor,
-                        foregroundColor: AppTheme.primaryColor,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: Text(
-                        'Clear All Data',
-                        style: TextStyle(
-                          fontSize: Responsive.body(context),
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
+            child: Text(title, style: Theme.of(context).textTheme.titleSmall),
           ),
-          SizedBox(height: Responsive.spacing(context)),
           Card(
-            child: Padding(
-              padding: EdgeInsets.all(Responsive.padding(context)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Theme', style: Theme.of(context).textTheme.titleLarge),
-                  SizedBox(height: Responsive.spacing(context)),
-                  const ThemePicker(),
-                ],
-              ),
-            ),
-          ),
-          SizedBox(height: Responsive.spacing(context)),
-          Card(
-            child: Padding(
-              padding: EdgeInsets.all(Responsive.padding(context)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'About',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  SizedBox(height: Responsive.spacing(context)),
-                  _buildInfoTile(
-                    icon: Icons.info,
-                    title: 'Version',
-                    trailing: appVersion,
-                  ),
-                ],
-              ),
-            ),
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: Column(children: rows),
           ),
         ],
-      ),
-    );
-  }
+      );
+}
 
-  Widget _buildSettingTile({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return ListTile(
-      leading: Icon(icon, color: AppTheme.accentColor),
-      title: Text(
-        title,
-        style: Theme.of(context).textTheme.bodyLarge,
-      ),
-      subtitle: Text(
-        subtitle,
-        style: Theme.of(context).textTheme.bodyMedium,
-      ),
-      trailing: Switch(
-        value: value,
-        onChanged: onChanged,
-        activeThumbColor: AppTheme.accentColor,
-      ),
-    );
-  }
+/// One setting: its icon, what it does, and a chevron unless it has a control.
+class SettingsRow extends StatelessWidget {
+  const SettingsRow(
+      {super.key,
+      required this.icon,
+      required this.title,
+      required this.subtitle,
+      required this.onTap,
+      this.trailing,
+      this.color});
 
-  Widget _buildInfoTile({
-    required IconData icon,
-    required String title,
-    required dynamic trailing,
-    VoidCallback? onTap,
-  }) {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  /// Tints the icon and title; the theme's accent otherwise.
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = color ?? AppTheme.accentColor;
+    final text = Theme.of(context).textTheme;
     return ListTile(
-      leading: Icon(icon, color: AppTheme.accentColor),
-      title: Text(
-        title,
-        style: Theme.of(context).textTheme.bodyLarge,
-      ),
-      trailing: trailing is String
-          ? Text(
-              trailing,
-              style: Theme.of(context).textTheme.bodyLarge,
-            )
-          : Icon(trailing as IconData, color: AppTheme.accentColor),
       onTap: onTap,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: tint.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(icon, color: tint, size: 21),
+      ),
+      title: Text(title, style: text.bodyLarge?.copyWith(color: color)),
+      subtitle: Text(subtitle, style: text.bodySmall),
+      trailing: trailing ??
+          Icon(Icons.chevron_right,
+              color: AppTheme.textColor.withValues(alpha: 0.4)),
     );
   }
 }

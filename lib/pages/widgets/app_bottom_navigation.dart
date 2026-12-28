@@ -34,14 +34,14 @@ class AppBottomNavigation extends StatelessWidget {
     ),
     (icon: Icons.add_rounded, active: Icons.add_rounded, label: 'Add'),
     (
-      icon: Icons.receipt_long_outlined,
-      active: Icons.receipt_long_rounded,
-      label: 'Ledger'
-    ),
-    (
       icon: Icons.bar_chart_rounded,
       active: Icons.bar_chart_rounded,
       label: 'Reports'
+    ),
+    (
+      icon: Icons.receipt_long_outlined,
+      active: Icons.receipt_long_rounded,
+      label: 'Ledger'
     ),
   ];
 

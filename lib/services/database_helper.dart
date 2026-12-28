@@ -20,9 +20,9 @@ class _DefaultWalletSeed {
 const _defaultWallets = [
   _DefaultWalletSeed('Alfalah', 'account_balance', 0xFF8B1E3F),
   _DefaultWalletSeed('JazzCash', 'smartphone', 0xFFE01F27),
+  _DefaultWalletSeed('Nayapay', 'smartphone', 0xFF00B8A9),
   _DefaultWalletSeed('EasyPaisa', 'smartphone', 0xFF2E9E4F),
   _DefaultWalletSeed('Savings', 'savings', 0xFFC9A227),
-  _DefaultWalletSeed('Nayapay', 'smartphone', 0xFF00B8A9),
 ];
 
 class DatabaseHelper {

@@ -194,7 +194,7 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(find.byTooltip('Settings'));
           await flushIo(tester);
-          await tester.tap(find.text('Export Data to CSV'));
+          await tester.tap(find.text('Export to CSV'));
           await flushIo(tester);
           await tester.pump(const Duration(seconds: 5));
           await tester.pumpAndSettle();
@@ -202,7 +202,7 @@ void main() {
               '${temp.path}/finance_export_${DateTime.now().toIso8601String().split('T')[0]}.csv';
           pickedBytes = await tester.runAsync(() => File(path).readAsBytes());
           expect(pickedBytes, isNotNull);
-          await tester.tap(find.text('Import Data from CSV'));
+          await tester.tap(find.text('Import from CSV'));
           await flushIo(tester);
           await tester.tap(find.text(replace ? 'Replace All' : 'Append'));
           await flushIo(tester);
@@ -259,7 +259,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Settings'));
     await flushIo(tester);
-    await tester.tap(find.text('Import Data from CSV'));
+    await tester.tap(find.text('Import from CSV'));
     await flushIo(tester);
     await tester.tap(find.text('Append'));
     await flushIo(tester);

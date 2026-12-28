@@ -238,6 +238,7 @@ class AppTheme {
           backgroundColor: accentColor,
           foregroundColor: primaryColor,
           elevation: 2,
+          shape: const CircleBorder(),
         ),
         chipTheme: ChipThemeData(
           backgroundColor: _raised,

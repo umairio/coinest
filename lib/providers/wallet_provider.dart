@@ -64,6 +64,21 @@ class WalletProvider with ChangeNotifier {
     await _loadAll();
   }
 
+  /// Moves a wallet in the list; [to] counts from the list without it. Shown
+  /// everywhere in this order.
+  Future<void> moveWallet(int from, int to) async {
+    final list = [..._wallets];
+    list.insert(to, list.removeAt(from));
+    _wallets = [
+      for (final (i, wallet) in list.indexed) wallet.copyWith(sortOrder: i)
+    ];
+    // Shown at once, so that a dropped row does not jump back while saving.
+    notifyListeners();
+    for (final wallet in _wallets) {
+      await _dbHelper.updateWallet(wallet);
+    }
+  }
+
   Future<void> deleteWallet(String id) async {
     await _dbHelper.deleteWallet(id);
     await _loadAll();

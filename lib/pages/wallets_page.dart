@@ -45,19 +45,35 @@ class WalletsPage extends StatelessWidget {
                 _EmptyWalletsCard(
                   onAdd: () => _showWalletDialog(context, walletProvider),
                 )
-              else
-                ...wallets.map(
-                  (wallet) => _WalletTile(
-                    wallet: wallet,
-                    onEdit: () => _showWalletDialog(
-                      context,
-                      walletProvider,
-                      wallet: wallet,
-                    ),
-                    onDelete: () =>
-                        _confirmDelete(context, walletProvider, wallet),
+              else ...[
+                if (wallets.length > 1)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text('Drag the handle to reorder wallets',
+                        style: Theme.of(context).textTheme.bodySmall),
                   ),
+                ReorderableListView(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  buildDefaultDragHandles: false,
+                  onReorderItem: walletProvider.moveWallet,
+                  children: [
+                    for (final (i, wallet) in wallets.indexed)
+                      _WalletTile(
+                        key: ValueKey(wallet.id),
+                        wallet: wallet,
+                        index: i,
+                        onEdit: () => _showWalletDialog(
+                          context,
+                          walletProvider,
+                          wallet: wallet,
+                        ),
+                        onDelete: () =>
+                            _confirmDelete(context, walletProvider, wallet),
+                      ),
+                  ],
                 ),
+              ],
               SizedBox(height: Responsive.spacing2(context) * 2),
             ],
           );
@@ -336,11 +352,14 @@ class _WalletTotalsCard extends StatelessWidget {
 
 class _WalletTile extends StatelessWidget {
   final Wallet wallet;
+  final int index;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   const _WalletTile({
+    super.key,
     required this.wallet,
+    required this.index,
     required this.onEdit,
     required this.onDelete,
   });
@@ -381,6 +400,13 @@ class _WalletTile extends StatelessWidget {
               icon: const Icon(Icons.delete_outline),
               color: AppTheme.errorColor,
               tooltip: 'Delete',
+            ),
+            ReorderableDragStartListener(
+              index: index,
+              child: const Padding(
+                padding: EdgeInsets.fromLTRB(4, 8, 0, 8),
+                child: Icon(Icons.drag_handle),
+              ),
             ),
           ],
         ),

@@ -42,15 +42,14 @@ class ContactLedgerDetailPage extends StatelessWidget {
             backgroundColor: AppTheme.accentColor,
             foregroundColor: AppTheme.primaryColor,
           ),
-          floatingActionButton: FloatingActionButton.extended(
+          floatingActionButton: FloatingActionButton(
             tooltip: 'Add ledger entry for $contact',
             onPressed: () => Navigator.of(context).push<void>(
               MaterialPageRoute(
                 builder: (_) => AddLedgerEntryPage(initialContact: contact),
               ),
             ),
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Add entry'),
+            child: const Icon(Icons.add_rounded),
           ),
           body: Column(
             children: [
